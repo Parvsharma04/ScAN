@@ -104,11 +104,16 @@ class RecipeNotifier extends StateNotifier<List<Recipe>> {
     ),
   ];
 
-  Future<void> generateRecipesFromBackend({List<String>? specificIngredients}) async {
+  Future<void> generateRecipesFromBackend({
+    String? dishType,
+    String? ethnicity,
+    List<String>? dietaryRestrictions,
+  }) async {
     try {
       final recipes = await _apiService.generateRecipes(
-        specificIngredients: specificIngredients,
-        maxRecipes: 5,
+        dishType: dishType,
+        ethnicity: ethnicity,
+        dietaryRestrictions: dietaryRestrictions,
       );
       state = recipes.isNotEmpty ? recipes : _demoRecipes;
     } catch (e) {
@@ -148,7 +153,7 @@ final recommendedRecipesProvider = Provider<List<Recipe>>((ref) {
   if (pantryItems.isNotEmpty) {
     Future.microtask(() {
       recipeNotifier.generateRecipesFromBackend(
-        specificIngredients: pantryItems.map((item) => item.name).toList(),
+        ethnicity: 'indian', // Default to Indian cuisine
       );
     });
   }

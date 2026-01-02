@@ -87,34 +87,53 @@ class GroceryItem extends HiveObject {
   factory GroceryItem.fromJson(Map<String, dynamic> json) {
     return GroceryItem(
       id: json['id'] as String,
-      name: json['productName'] as String,
-      category: json['category'] as String?,
+      name: json['ingredientName'] as String,
+      category: _inferCategory(json['ingredientName'] as String),
       quantity: (json['quantity'] as num).toDouble(),
       unit: json['unit'] as String? ?? 'pcs',
-      freshness: json['freshness'] as String? ?? 'fresh',
-      addedDate: json['addedAt'] != null 
-          ? DateTime.parse(json['addedAt'] as String)
+      freshness: 'fresh',
+      addedDate: json['createdAt'] != null 
+          ? DateTime.parse(json['createdAt'] as String)
           : DateTime.now(),
-      imageUrl: json['imageUrl'] as String?,
-      barcode: json['barcode'] as String?,
+      imageUrl: null,
+      barcode: null,
       confidence: (json['confidence'] as num?)?.toDouble(),
-      isUsed: json['isUsed'] as bool? ?? false,
+      isUsed: false,
     );
+  }
+
+  static String? _inferCategory(String ingredientName) {
+    final name = ingredientName.toLowerCase();
+    if (name.contains('milk') || name.contains('cheese') || name.contains('butter') || 
+        name.contains('yogurt') || name.contains('paneer') || name.contains('curd')) {
+      return 'Dairy';
+    } else if (name.contains('tomato') || name.contains('potato') || name.contains('onion') ||
+        name.contains('carrot') || name.contains('spinach') || name.contains('cabbage')) {
+      return 'Vegetables';
+    } else if (name.contains('apple') || name.contains('banana') || name.contains('orange') ||
+        name.contains('mango') || name.contains('grape')) {
+      return 'Fruits';
+    } else if (name.contains('rice') || name.contains('wheat') || name.contains('flour') ||
+        name.contains('bread') || name.contains('atta')) {
+      return 'Grains';
+    } else if (name.contains('turmeric') || name.contains('cumin') || name.contains('pepper') ||
+        name.contains('chili') || name.contains('masala')) {
+      return 'Spices';
+    }
+    return 'Other';
   }
 
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'productName': name,
-      'category': category,
+      'ingredientName': name,
       'quantity': quantity,
       'unit': unit,
-      'freshness': freshness,
-      'addedAt': addedDate.toIso8601String(),
-      'imageUrl': imageUrl,
-      'barcode': barcode,
+      'expiryDate': null,
+      'source': 'manual',
       'confidence': confidence,
-      'isUsed': isUsed,
+      'createdAt': addedDate.toIso8601String(),
+      'updatedAt': addedDate.toIso8601String(),
     };
   }
 }

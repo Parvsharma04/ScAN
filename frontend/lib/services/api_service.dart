@@ -144,11 +144,13 @@ class ApiService {
   }
 
   // Pantry endpoints
-  Future<void> addToPantry({
-    required String productName,
-    required String category,
-    required int quantity,
-    String? brand,
+  Future<Map<String, dynamic>> addToPantry({
+    required String ingredientName,
+    required double quantity,
+    required String unit,
+    String? expiryDate,
+    required String source, // "scan" or "manual"
+    double? confidence,
   }) async {
     try {
       final token = await _storage.read(key: 'access_token');
@@ -161,14 +163,18 @@ class ApiService {
           'Authorization': 'Bearer $token',
         },
         body: jsonEncode({
-          'productName': productName,
-          'category': category,
+          'ingredientName': ingredientName,
           'quantity': quantity,
-          'brand': brand,
+          'unit': unit,
+          'expiryDate': expiryDate,
+          'source': source,
+          'confidence': confidence,
         }),
       );
 
-      if (response.statusCode != 200 && response.statusCode != 201) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return jsonDecode(response.body);
+      } else {
         throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to add to pantry');
       }
     } catch (e) {
@@ -252,12 +258,18 @@ class ApiService {
 
   // Recipe endpoints
   Future<List<Recipe>> generateRecipes({
-    List<String>? specificIngredients,
-    int maxRecipes = 5,
+    String? dishType,
+    String? ethnicity,
+    List<String>? dietaryRestrictions,
   }) async {
     try {
       final token = await _storage.read(key: 'access_token');
       if (token == null) throw Exception('Not authenticated');
+
+      final body = <String, dynamic>{};
+      if (dishType != null) body['dishType'] = dishType;
+      if (ethnicity != null) body['ethnicity'] = ethnicity;
+      if (dietaryRestrictions != null) body['dietaryRestrictions'] = dietaryRestrictions;
 
       final response = await _client.post(
         Uri.parse('$baseUrl/recipes/generate'),
@@ -265,10 +277,7 @@ class ApiService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-        body: jsonEncode({
-          if (specificIngredients != null) 'specificIngredients': specificIngredients,
-          'maxRecipes': maxRecipes,
-        }),
+        body: jsonEncode(body),
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {

@@ -47,10 +47,12 @@ class PantryNotifier extends StateNotifier<List<GroceryItem>> {
     try {
       // Add to backend first
       await _apiService.addToPantry(
-        productName: item.name,
-        category: item.category ?? 'Other',
-        quantity: item.quantity.toInt(),
-        brand: null,
+        ingredientName: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        expiryDate: null,
+        source: 'manual',
+        confidence: item.confidence ?? 0.8,
       );
       // Then sync to get the server-created item
       await syncWithBackend();

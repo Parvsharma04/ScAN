@@ -48,21 +48,50 @@ class Recipe {
 
   // JSON serialization
   factory Recipe.fromJson(Map<String, dynamic> json) {
+    // Parse ingredients from backend format
+    List<RecipeIngredient> parseIngredients(dynamic ingredientsData) {
+      if (ingredientsData == null) return [];
+      
+      if (ingredientsData is List) {
+        return ingredientsData.map((item) {
+          if (item is String) {
+            // Simple string format: "2 cups rice"
+            return RecipeIngredient.fromString(item);
+          } else if (item is Map) {
+            return RecipeIngredient.fromJson(item as Map<String, dynamic>);
+          }
+          return RecipeIngredient(name: item.toString(), quantity: 1, unit: '');
+        }).toList();
+      }
+      return [];
+    }
+
+    // Parse instructions from backend format
+    List<String> parseInstructions(dynamic instructionsData) {
+      if (instructionsData == null) return [];
+      
+      if (instructionsData is String) {
+        // Split by newline or numbered steps
+        return instructionsData
+            .split(RegExp(r'\n|(?=\d+\.)'))
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+      } else if (instructionsData is List) {
+        return instructionsData.map((s) => s.toString()).toList();
+      }
+      return [];
+    }
+
     return Recipe(
       id: json['id']?.toString() ?? '',
-      name: json['name'] as String,
+      name: json['recipeName'] as String? ?? json['name'] as String? ?? 'Unknown Recipe',
       imageUrl: json['imageUrl'] as String? ?? '',
       prepTimeMinutes: json['prepTime'] as int? ?? 0,
       cookTimeMinutes: json['cookTime'] as int? ?? 0,
-      ingredients: (json['ingredients'] as List<dynamic>?)
-              ?.map((i) => RecipeIngredient.fromJson(i as Map<String, dynamic>))
-              .toList() ??
-          [],
-      instructions: (json['instructions'] as List<dynamic>?)
-              ?.map((i) => i as String)
-              .toList() ??
-          [],
-      category: json['category'] as String? ?? 'Other',
+      ingredients: parseIngredients(json['ingredientsUsed'] ?? json['ingredients']),
+      instructions: parseInstructions(json['instructions']),
+      category: json['cuisine'] as String? ?? json['category'] as String? ?? 'Other',
       servings: json['servings'] as int? ?? 2,
       difficulty: json['difficulty'] as String? ?? 'medium',
     );
@@ -108,6 +137,29 @@ class RecipeIngredient {
       quantity: (json['quantity'] as num?)?.toDouble() ?? 1.0,
       unit: json['unit'] as String? ?? '',
       optional: json['optional'] as bool? ?? false,
+    );
+  }
+
+  // Parse from string format like "2 cups rice" or "butter"
+  factory RecipeIngredient.fromString(String text) {
+    final trimmed = text.trim();
+    
+    // Try to match pattern: "quantity unit name"
+    final match = RegExp(r'^(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?\s+(.+)$').firstMatch(trimmed);
+    
+    if (match != null) {
+      return RecipeIngredient(
+        quantity: double.tryParse(match.group(1) ?? '1') ?? 1.0,
+        unit: match.group(2) ?? '',
+        name: match.group(3) ?? trimmed,
+      );
+    }
+    
+    // If no match, just use the whole string as name
+    return RecipeIngredient(
+      name: trimmed,
+      quantity: 1.0,
+      unit: '',
     );
   }
 
