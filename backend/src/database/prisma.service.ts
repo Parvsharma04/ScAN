@@ -1,4 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { PrismaLibSql } from '@prisma/adapter-libsql';
 
 type PrismaClient = any;
 
@@ -7,9 +8,14 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private prisma: any;
 
   constructor() {
-    // Lazy load prisma client to avoid initialization issues
+    // Create adapter with libsql config
+    const adapter = new PrismaLibSql({
+      url: 'file:./dev.db',
+    });
+    
+    // Initialize Prisma Client with adapter
     const { PrismaClient: Client } = require('@prisma/client');
-    this.prisma = new Client();
+    this.prisma = new Client({ adapter });
   }
 
   async onModuleInit() {

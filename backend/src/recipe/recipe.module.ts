@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AppConfigModule } from '../config/config.module';
 import { DatabaseModule } from '../database/database.module';
 import { GeminiLLMProvider } from './llm/gemini-llm.provider';
 import { GroqLLMProvider } from './llm/groq-llm.provider';
@@ -10,7 +11,7 @@ import { RecipeController } from './recipe.controller';
 import { RecipeService } from './recipe.service';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AppConfigModule],
   controllers: [RecipeController],
   providers: [
     RecipeService,

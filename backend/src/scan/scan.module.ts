@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AppConfigModule } from '../config/config.module';
 import { DatabaseModule } from '../database/database.module';
 import { BarcodeService } from './barcode.service';
 import { ImageService } from './image.service';
@@ -7,7 +8,7 @@ import { ScanController } from './scan.controller';
 import { ScanService } from './scan.service';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AppConfigModule],
   controllers: [ScanController],
   providers: [
     ScanService,
