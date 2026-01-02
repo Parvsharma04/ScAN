@@ -1,0 +1,176 @@
+import 'package:camera/camera.dart';
+import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
+import '../models/detection_result.dart';
+
+class DetectionService {
+  final BarcodeScanner _barcodeScanner = BarcodeScanner();
+  final TextRecognizer _textRecognizer = TextRecognizer();
+  final ImageLabeler _imageLabeler = ImageLabeler(
+    options: ImageLabelerOptions(confidenceThreshold: 0.5),
+  );
+
+  // Barcode scanning
+  Future<DetectionResult?> scanBarcode(InputImage image) async {
+    try {
+      final barcodes = await _barcodeScanner.processImage(image);
+      
+      if (barcodes.isEmpty) return null;
+
+      final barcode = barcodes.first;
+      final barcodeValue = barcode.displayValue ?? barcode.rawValue ?? '';
+      
+      if (barcodeValue.isEmpty) return null;
+
+      // Try to identify product from barcode
+      final productName = await _identifyProductFromBarcode(barcodeValue);
+
+      return DetectionResult(
+        primaryPrediction: productName,
+        confidence: 0.95, // Barcode detection is usually high confidence
+        detectionType: 'barcode',
+        rawData: barcodeValue,
+        alternatives: [],
+      );
+    } catch (e) {
+      print('Barcode scanning error: $e');
+      return null;
+    }
+  }
+
+  // Text recognition (OCR)
+  Future<DetectionResult?> recognizeText(InputImage image) async {
+    try {
+      final recognizedText = await _textRecognizer.processImage(image);
+      
+      if (recognizedText.text.isEmpty) return null;
+
+      // Extract product names from recognized text
+      final productName = _extractProductFromText(recognizedText.text);
+      
+      if (productName.isEmpty) return null;
+
+      return DetectionResult(
+        primaryPrediction: productName,
+        confidence: 0.75,
+        detectionType: 'text',
+        rawData: recognizedText.text,
+        alternatives: [],
+      );
+    } catch (e) {
+      print('Text recognition error: $e');
+      return null;
+    }
+  }
+
+  // Image labeling (grocery detection)
+  Future<DetectionResult?> detectGrocery(InputImage image) async {
+    try {
+      final labels = await _imageLabeler.processImage(image);
+      
+      if (labels.isEmpty) return null;
+
+      // Filter for food/grocery-related labels
+      final groceryLabels = labels.where((label) => 
+        _isGroceryRelated(label.label)
+      ).toList();
+
+      if (groceryLabels.isEmpty) return null;
+
+      final primary = groceryLabels.first;
+      final alternatives = groceryLabels.skip(1).take(3).map((label) => 
+        Alternative(label: label.label, confidence: label.confidence)
+      ).toList();
+
+      return DetectionResult(
+        primaryPrediction: primary.label,
+        confidence: primary.confidence,
+        detectionType: 'image',
+        alternatives: alternatives,
+      );
+    } catch (e) {
+      print('Image labeling error: $e');
+      return null;
+    }
+  }
+
+  // Comprehensive detection (tries all methods)
+  Future<DetectionResult?> detectItem(InputImage image) async {
+    // Try barcode first (most accurate)
+    final barcodeResult = await scanBarcode(image);
+    if (barcodeResult != null) return barcodeResult;
+
+    // Try image labeling
+    final imageResult = await detectGrocery(image);
+    if (imageResult != null && imageResult.confidence > 0.6) {
+      return imageResult;
+    }
+
+    // Try text recognition as fallback
+    final textResult = await recognizeText(image);
+    if (textResult != null) return textResult;
+
+    return imageResult; // Return image result even if low confidence
+  }
+
+  // Helper: Check if label is grocery-related
+  bool _isGroceryRelated(String label) {
+    final groceryKeywords = [
+      'vegetable', 'fruit', 'food', 'produce', 'tomato', 'potato', 'onion',
+      'carrot', 'apple', 'banana', 'orange', 'cucumber', 'pepper', 'lettuce',
+      'broccoli', 'cauliflower', 'spinach', 'cabbage', 'grape', 'mango',
+      'berry', 'lemon', 'lime', 'garlic', 'ginger', 'chili', 'corn',
+      'pumpkin', 'eggplant', 'zucchini', 'squash', 'mushroom', 'bean',
+      'pea', 'dairy', 'milk', 'cheese', 'yogurt', 'bread', 'rice', 'grain',
+      'spice', 'herb', 'bottle', 'package', 'can'
+    ];
+
+    final lowerLabel = label.toLowerCase();
+    return groceryKeywords.any((keyword) => lowerLabel.contains(keyword));
+  }
+
+  // Helper: Identify product from barcode (mock - would use API in production)
+  Future<String> _identifyProductFromBarcode(String barcode) async {
+    // In production, this would call a barcode API like Open Food Facts
+    // For now, return a generic name
+    return 'Product (Barcode: ${barcode.substring(0, 8)}...)';
+  }
+
+  // Helper: Extract product name from OCR text
+  String _extractProductFromText(String text) {
+    // Simple extraction - look for known grocery items
+    final lines = text.split('\n');
+    
+    for (var line in lines) {
+      final cleanLine = line.trim().toLowerCase();
+      
+      // Common Indian groceries
+      final indianGroceries = [
+        'potato', 'aloo', 'tomato', 'tamatar', 'onion', 'pyaz',
+        'rice', 'chawal', 'dal', 'lentil', 'wheat', 'gehun',
+        'milk', 'doodh', 'paneer', 'curd', 'dahi', 'ghee',
+        'atta', 'flour', 'sugar', 'chini', 'salt', 'namak',
+      ];
+      
+      for (var item in indianGroceries) {
+        if (cleanLine.contains(item)) {
+          return item.substring(0, 1).toUpperCase() + item.substring(1);
+        }
+      }
+    }
+    
+    // Return first non-empty line as fallback
+    return lines.firstWhere(
+      (line) => line.trim().isNotEmpty,
+      orElse: () => 'Unknown Item',
+    ).trim();
+  }
+
+  // Clean up resources
+  void dispose() {
+    _barcodeScanner.close();
+    _textRecognizer.close();
+    _imageLabeler.close();
+  }
+}
