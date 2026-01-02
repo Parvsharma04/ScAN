@@ -1,0 +1,630 @@
+{
+  "info": {
+    "_postman_id": "scan-recipe-app-v2",
+    "name": "ScAN - Pantry Scanner & Recipe Recommendation API v2",
+    "description": "Complete API collection for ScAN application including Authentication, Scanning, Pantry Management, and Recipe Generation with Caching",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"email\": \"user@example.com\", \"password\": \"SecurePassword123!\", \"name\": \"John Doe\"}"},
+            "url": {"raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"]},
+            "description": "Create a new user account"
+          },
+          "response": []
+        },
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"email\": \"user@example.com\", \"password\": \"SecurePassword123!\"}"},
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]},
+            "description": "Login and receive JWT access token (valid for 24 hours)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "url": {"raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"]},
+            "description": "Get current authenticated user's profile with preferences"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Scanning",
+      "item": [
+        {
+          "name": "Scan by Barcode",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"barcode\": \"5901234123457\"}"},
+            "url": {"raw": "{{baseUrl}}/scan/barcode", "host": ["{{baseUrl}}"], "path": ["scan", "barcode"]},
+            "description": "Scan product using barcode (EAN-13, UPC) - uses OpenFoodFacts API with 0.9 confidence"
+          },
+          "response": []
+        },
+        {
+          "name": "Scan by Image",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"imageBase64\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\"}"},
+            "url": {"raw": "{{baseUrl}}/scan/image", "host": ["{{baseUrl}}"], "path": ["scan", "image"]},
+            "description": "Scan product by image OCR (detect text on labels) - uses Google Vision API with 0.7 confidence"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Pantry Management",
+      "item": [
+        {
+          "name": "Add Item to Pantry",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"ingredientName\": \"olive oil\", \"quantity\": 1, \"unit\": \"liter\", \"source\": \"manual\", \"expiryDate\": \"2026-06-30\"}"},
+            "url": {"raw": "{{baseUrl}}/scan/pantry/add", "host": ["{{baseUrl}}"], "path": ["scan", "pantry", "add"]},
+            "description": "Manually add item to pantry"
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Pantry Items",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "url": {"raw": "{{baseUrl}}/scan/pantry", "host": ["{{baseUrl}}"], "path": ["scan", "pantry"]},
+            "description": "Get all pantry items with quantities and expiry dates"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Pantry Item",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"quantityChange\": -0.5, \"action\": \"consume\"}"},
+            "url": {"raw": "{{baseUrl}}/scan/pantry/:itemId", "host": ["{{baseUrl}}"], "path": ["scan", "pantry", ":itemId"], "variable": [{"key": "itemId", "value": "", "description": "Item ID"}]},
+            "description": "Update pantry item (consume/adjust/expire)"
+          },
+          "response": []
+        },
+        {
+          "name": "Remove Pantry Item",
+          "request": {
+            "method": "DELETE",
+            "header": [{"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "url": {"raw": "{{baseUrl}}/scan/pantry/:itemId", "host": ["{{baseUrl}}"], "path": ["scan", "pantry", ":itemId"], "variable": [{"key": "itemId", "value": "", "description": "Item ID"}]},
+            "description": "Remove item from pantry"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Recipe Generation & Caching",
+      "item": [
+        {
+          "name": "Generate Recipes",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"dishType\": \"main course\", \"ethnicity\": \"italian\", \"dietaryRestrictions\": [\"vegetarian\"]}"},
+            "url": {"raw": "{{baseUrl}}/recipes/generate", "host": ["{{baseUrl}}"], "path": ["recipes", "generate"]},
+            "description": "Generate recipes based on pantry items\n\nOptional params:\n- dishType: main course, appetizer, dessert, etc.\n- ethnicity: italian, indian, mexican, thai, etc.\n- dietaryRestrictions: vegetarian, vegan, gluten-free, etc.\n\nFlow:\n1. Gets user pantry\n2. Generates signature hash\n3. Checks cache (30-day TTL)\n4. Cache hit: returns cached recipes + tag recommendations\n5. Cache miss: calls Gemini LLM, caches, returns\n\nResponse:\n- recipes: Recipe array\n- cacheHit: Boolean\n- llmCalled: Boolean\n- totalRecipes: Count\n- generatedAt: Timestamp"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Cache Statistics",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "url": {"raw": "{{baseUrl}}/recipes/cache-stats", "host": ["{{baseUrl}}"], "path": ["recipes", "cache-stats"]},
+            "description": "Get recipe cache performance stats\n\nReturns:\n- totalCached: All recipes in cache\n- activeCached: Non-expired (within 30 days)\n- expiredCached: Past TTL\n- totalHits: Cache hit count"
+          },
+          "response": []
+        },
+        {
+          "name": "Cleanup Expired Recipes",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "url": {"raw": "{{baseUrl}}/recipes/cleanup", "host": ["{{baseUrl}}"], "path": ["recipes", "cleanup"]},
+            "description": "Remove expired recipes past 30-day TTL"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Quick Test Flow",
+      "item": [
+        {
+          "name": "1. Register & Get Token",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"email\": \"test{{$timestamp}}@example.com\", \"password\": \"TestPass123!\", \"name\": \"Test\"}"},
+            "url": {"raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"]},
+            "description": "Create account - save token to {{authToken}}"
+          },
+          "response": []
+        },
+        {
+          "name": "2. Add Tomato",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"ingredientName\": \"tomato\", \"quantity\": 5, \"unit\": \"pcs\", \"source\": \"manual\"}"},
+            "url": {"raw": "{{baseUrl}}/scan/pantry/add", "host": ["{{baseUrl}}"], "path": ["scan", "pantry", "add"]},
+            "description": "Add tomato to pantry"
+          },
+          "response": []
+        },
+        {
+          "name": "3. Add Basil",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"ingredientName\": \"basil\", \"quantity\": 20, \"unit\": \"g\", \"source\": \"manual\"}"},
+            "url": {"raw": "{{baseUrl}}/scan/pantry/add", "host": ["{{baseUrl}}"], "path": ["scan", "pantry", "add"]},
+            "description": "Add basil to pantry"
+          },
+          "response": []
+        },
+        {
+          "name": "4. Generate Recipes (LLM Call)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"dishType\": \"main course\", \"ethnicity\": \"italian\"}"},
+            "url": {"raw": "{{baseUrl}}/recipes/generate", "host": ["{{baseUrl}}"], "path": ["recipes", "generate"]},
+            "description": "First call - hits LLM (cacheHit=false)"
+          },
+          "response": []
+        },
+        {
+          "name": "5. Generate Recipes (Cache Hit)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json", "type": "text"}, {"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "body": {"mode": "raw", "raw": "{\"dishType\": \"main course\", \"ethnicity\": \"italian\"}"},
+            "url": {"raw": "{{baseUrl}}/recipes/generate", "host": ["{{baseUrl}}"], "path": ["recipes", "generate"]},
+            "description": "Second call - returns from cache (cacheHit=true)"
+          },
+          "response": []
+        },
+        {
+          "name": "6. View Cache Stats",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{authToken}}", "type": "text"}],
+            "url": {"raw": "{{baseUrl}}/recipes/cache-stats", "host": ["{{baseUrl}}"], "path": ["recipes", "cache-stats"]},
+            "description": "See cache performance"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:3000", "type": "string"},
+    {"key": "authToken", "value": "", "type": "string"}
+  ]
+}
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"SecurePassword123!\",\n  \"name\": \"John Doe\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Register a new user account"
+          },
+          "response": []
+        },
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"SecurePassword123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Login user and receive JWT token"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Get current authenticated user's profile"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Scanning",
+      "item": [
+        {
+          "name": "Scan by Barcode",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"barcode\": \"5901234123457\",\n  \"quantity\": 2,\n  \"unit\": \"unit\",\n  \"expiryDate\": \"2025-12-31\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/scan/barcode",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scan",
+                "barcode"
+              ]
+            },
+            "description": "Scan a product using barcode (EAN-13, UPC, etc.)"
+          },
+          "response": []
+        },
+        {
+          "name": "Scan by Image",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imageBase64\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\",\n  \"quantity\": 1,\n  \"unit\": \"unit\",\n  \"expiryDate\": \"2025-12-31\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/scan/image",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scan",
+                "image"
+              ]
+            },
+            "description": "Scan a product using image OCR (detects text on product labels)"
+          },
+          "response": []
+        },
+        {
+          "name": "Add Item to Pantry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ingredientName\": \"olive oil\",\n  \"quantity\": 1,\n  \"unit\": \"liter\",\n  \"expiryDate\": \"2026-06-30\",\n  \"category\": \"oils\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/scan/pantry/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scan",
+                "pantry",
+                "add"
+              ]
+            },
+            "description": "Manually add an item to pantry"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Pantry Items",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/scan/pantry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scan",
+                "pantry"
+              ]
+            },
+            "description": "Retrieve all items in user's pantry"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Pantry Item",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantityChange\": -0.5,\n  \"action\": \"consume\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/scan/pantry/:itemId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scan",
+                "pantry",
+                ":itemId"
+              ],
+              "variable": [
+                {
+                  "key": "itemId",
+                  "value": "",
+                  "description": "ID of pantry item to update"
+                }
+              ]
+            },
+            "description": "Update pantry item quantity (consume, adjust, or mark expired)\n\nActions:\n- consume: Remove quantity from pantry\n- adjust: Set quantity to specific value\n- expire: Mark item as expired"
+          },
+          "response": []
+        },
+        {
+          "name": "Remove Pantry Item",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/scan/pantry/:itemId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scan",
+                "pantry",
+                ":itemId"
+              ],
+              "variable": [
+                {
+                  "key": "itemId",
+                  "value": "",
+                  "description": "ID of pantry item to delete"
+                }
+              ]
+            },
+            "description": "Remove an item from pantry"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Recipes",
+      "item": [
+        {
+          "name": "Generate Recipes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dishType\": \"main course\",\n  \"ethnicity\": \"italian\",\n  \"dietaryRestrictions\": [\"vegetarian\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/recipes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "recipes",
+                "generate"
+              ]
+            },
+            "description": "Generate recipe recommendations based on user's pantry\n\nOptional parameters:\n- dishType: main course, appetizer, dessert, side dish, stir-fry, soup, salad, etc.\n- ethnicity: italian, indian, mexican, thai, chinese, middle-eastern, french, etc.\n- dietaryRestrictions: vegetarian, vegan, gluten-free, dairy-free, nut-free, etc."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Cache Statistics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/recipes/cache-stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "recipes",
+                "cache-stats"
+              ]
+            },
+            "description": "Get recipe cache statistics for monitoring\n\nReturns:\n- totalCached: Total recipes in cache\n- activeCached: Non-expired recipes\n- expiredCached: Expired recipes\n- totalHits: Total cache hits"
+          },
+          "response": []
+        },
+        {
+          "name": "Cleanup Expired Recipes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/recipes/cleanup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "recipes",
+                "cleanup"
+              ]
+            },
+            "description": "Clean up expired recipes from cache (admin function)"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

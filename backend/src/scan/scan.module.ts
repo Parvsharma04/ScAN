@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../database/database.module';
+import { BarcodeService } from './barcode.service';
+import { ImageService } from './image.service';
+import { IngredientNormalizerService } from './ingredient-normalizer.service';
+import { ScanController } from './scan.controller';
+import { ScanService } from './scan.service';
+
+@Module({
+  imports: [DatabaseModule],
+  controllers: [ScanController],
+  providers: [
+    ScanService,
+    BarcodeService,
+    ImageService,
+    IngredientNormalizerService,
+  ],
+  exports: [ScanService],
+})
+export class ScanModule {}

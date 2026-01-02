@@ -1,0 +1,146 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "sqlite"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  password          String
+  name              String?
+  diet              String? // vegan, vegetarian, non-veg
+  allergies         Json     @default("[]") // stored as JSON array
+  cuisinePreference Json     @default("[]") // stored as JSON array
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  pantryItems PantryItem[]
+  pantryLogs  PantryLog[]
+
+  @@map("users")
+}
+
+model PantryItem {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ingredientName String // normalized ingredient name (e.g., "butter", "milk")
+  quantity       Float
+  unit           String // "pcs", "g", "ml", "tsp", "tbsp"
+  expiryDate     DateTime?
+  source         String // "scan" or "manual"
+  confidence     Float? // confidence score from scan (0-1)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  logs PantryLog[]
+
+  @@unique([userId, ingredientName])
+  @@index([userId])
+  @@map("pantry_items")
+}
+
+model PantryLog {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pantryItemId   String
+  pantryItem     PantryItem @relation(fields: [pantryItemId], references: [id], onDelete: Cascade)
+  action         String // "add", "consume", "expire", "adjust"
+  quantityChange Float
+  reason         String? // optional reason for the action
+  createdAt      DateTime   @default(now())
+
+  @@index([userId])
+  @@index([pantryItemId])
+  @@map("pantry_logs")
+}
+
+model ScanLog {
+  id           String   @id @default(cuid())
+  userId       String
+  scanType     String // "barcode" or "image"
+  rawInput     String // base64 image or barcode string
+  detectedItem String? // what was detected
+  confidence   Float? // confidence score
+  normalized   String? // normalized ingredient
+  success      Boolean  @default(false)
+  error        String? // error message if failed
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@map("scan_logs")
+}
+
+// Recipe Caching Tables
+
+model RecipeCache {
+  id                     String   @id @default(cuid())
+  recipeSignature        String   @unique // Hash of (ingredients + constraints + promptVersion + model)
+  recipeName             String
+  description            String?
+  prepTime               Int // minutes
+  cookTime               Int? // minutes
+  servings               Int?     @default(2)
+  difficulty             String // "easy", "medium", "hard"
+  cuisine                String? // "indian", "italian", etc.
+  ingredientsUsed        Json // normalized ingredient names
+  missingIngredients     Json // what's NOT in pantry
+  tags                   Json // derived tags: vegetarian, vegan, quick, etc.
+  instructions           String // cooking instructions
+  recipePayload          Json // full LLM response for reference
+  llmModel               String // model used (e.g., "gemini-1.5-pro")
+  promptVersion          String // version of prompt used
+  vegetarian             Boolean  @default(false)
+  vegan                  Boolean  @default(false)
+  glutenFree             Boolean  @default(false)
+  missedIngredientsCount Int      @default(0)
+  confidence             Float    @default(0.8) // how relevant this recipe is
+  generatedAt            DateTime @default(now())
+  expiresAt              DateTime // TTL for cache expiry
+  hitCount               Int      @default(0) // how many times this recipe was returned
+
+  @@index([cuisine])
+  @@index([difficulty])
+  @@index([tags])
+  @@index([expiresAt])
+  @@map("recipe_cache")
+}
+
+model RecipeRequest {
+  id                String   @id @default(cuid())
+  userId            String
+  dishType          String? // "curry", "rice", "bread", etc.
+  ethnicity         String? // "indian", "italian", "thai", etc.
+  ingredients       Json     @default("[]") // user's current pantry ingredients
+  constraints       Json     @default("[]") // dietary constraints
+  recipeSignature   String // hash for cache matching
+  cachedRecipesUsed Boolean  @default(false)
+  llmCalled         Boolean  @default(false)
+  responseCount     Int      @default(0) // how many recipes returned
+  userFeedback      String? // user's rating/feedback
+  createdAt         DateTime @default(now())
+
+  @@index([userId])
+  @@index([recipeSignature])
+  @@map("recipe_requests")
+}
+
+model IngredientMaster {
+  id            String   @id @default(cuid())
+  canonicalName String   @unique // "butter", "milk", "onion"
+  aliases       Json     @default("[]") // ["ghee", "clarified butter"], ["cow milk", "pasteurized milk"]
+  category      String // "dairy", "spice", "vegetable", "protein", "grain"
+  vegCategory   String? // "vegetarian", "vegan" if applicable
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([category])
+  @@map("ingredient_master")
+}
