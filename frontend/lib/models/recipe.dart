@@ -45,6 +45,43 @@ class Recipe {
           item.toLowerCase().contains(ingredient.name.toLowerCase()));
     }).toList();
   }
+
+  // JSON serialization
+  factory Recipe.fromJson(Map<String, dynamic> json) {
+    return Recipe(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String,
+      imageUrl: json['imageUrl'] as String? ?? '',
+      prepTimeMinutes: json['prepTime'] as int? ?? 0,
+      cookTimeMinutes: json['cookTime'] as int? ?? 0,
+      ingredients: (json['ingredients'] as List<dynamic>?)
+              ?.map((i) => RecipeIngredient.fromJson(i as Map<String, dynamic>))
+              .toList() ??
+          [],
+      instructions: (json['instructions'] as List<dynamic>?)
+              ?.map((i) => i as String)
+              .toList() ??
+          [],
+      category: json['category'] as String? ?? 'Other',
+      servings: json['servings'] as int? ?? 2,
+      difficulty: json['difficulty'] as String? ?? 'medium',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'imageUrl': imageUrl,
+      'prepTime': prepTimeMinutes,
+      'cookTime': cookTimeMinutes,
+      'ingredients': ingredients.map((i) => i.toJson()).toList(),
+      'instructions': instructions,
+      'category': category,
+      'servings': servings,
+      'difficulty': difficulty,
+    };
+  }
 }
 
 class RecipeIngredient {
@@ -62,5 +99,24 @@ class RecipeIngredient {
 
   String get displayText {
     return '${quantity} ${unit} ${name}${optional ? ' (optional)' : ''}';
+  }
+
+  // JSON serialization
+  factory RecipeIngredient.fromJson(Map<String, dynamic> json) {
+    return RecipeIngredient(
+      name: json['name'] as String,
+      quantity: (json['quantity'] as num?)?.toDouble() ?? 1.0,
+      unit: json['unit'] as String? ?? '',
+      optional: json['optional'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'quantity': quantity,
+      'unit': unit,
+      'optional': optional,
+    };
   }
 }

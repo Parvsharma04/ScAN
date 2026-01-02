@@ -82,6 +82,41 @@ class GroceryItem extends HiveObject {
       isUsed: isUsed ?? this.isUsed,
     );
   }
+
+  // JSON serialization
+  factory GroceryItem.fromJson(Map<String, dynamic> json) {
+    return GroceryItem(
+      id: json['id'] as String,
+      name: json['productName'] as String,
+      category: json['category'] as String?,
+      quantity: (json['quantity'] as num).toDouble(),
+      unit: json['unit'] as String? ?? 'pcs',
+      freshness: json['freshness'] as String? ?? 'fresh',
+      addedDate: json['addedAt'] != null 
+          ? DateTime.parse(json['addedAt'] as String)
+          : DateTime.now(),
+      imageUrl: json['imageUrl'] as String?,
+      barcode: json['barcode'] as String?,
+      confidence: (json['confidence'] as num?)?.toDouble(),
+      isUsed: json['isUsed'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'productName': name,
+      'category': category,
+      'quantity': quantity,
+      'unit': unit,
+      'freshness': freshness,
+      'addedAt': addedDate.toIso8601String(),
+      'imageUrl': imageUrl,
+      'barcode': barcode,
+      'confidence': confidence,
+      'isUsed': isUsed,
+    };
+  }
 }
 
 enum ItemCategory {

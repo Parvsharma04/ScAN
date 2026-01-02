@@ -28,6 +28,10 @@ dependencies:
   hive_flutter: ^1.1.0
   path_provider: ^2.1.2
   
+  # API & Networking
+  http: ^1.2.0
+  flutter_secure_storage: ^9.0.0
+  
   # UI Components
   flutter_slidable: ^3.0.1
   shimmer: ^3.0.0

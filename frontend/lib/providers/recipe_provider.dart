@@ -1,14 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/recipe.dart';
+import '../services/api_service.dart';
+import 'auth_provider.dart';
+import 'pantry_provider.dart';
 
 final recipeProvider = StateNotifierProvider<RecipeNotifier, List<Recipe>>((ref) {
-  return RecipeNotifier();
+  final apiService = ref.watch(apiServiceProvider);
+  return RecipeNotifier(apiService);
 });
 
 class RecipeNotifier extends StateNotifier<List<Recipe>> {
-  RecipeNotifier() : super(_demoRecipes);
+  final ApiService _apiService;
+  
+  RecipeNotifier(this._apiService) : super(_demoRecipes);
 
-  // Demo recipes for Indian cuisine
+  // Demo recipes for Indian cuisine (fallback for offline mode)
   static final List<Recipe> _demoRecipes = [
     Recipe(
       id: '1',
@@ -98,6 +104,20 @@ class RecipeNotifier extends StateNotifier<List<Recipe>> {
     ),
   ];
 
+  Future<void> generateRecipesFromBackend({List<String>? specificIngredients}) async {
+    try {
+      final recipes = await _apiService.generateRecipes(
+        specificIngredients: specificIngredients,
+        maxRecipes: 5,
+      );
+      state = recipes.isNotEmpty ? recipes : _demoRecipes;
+    } catch (e) {
+      print('Recipe generation error: $e');
+      // Keep demo recipes on error
+      state = _demoRecipes;
+    }
+  }
+
   List<Recipe> getRecommendedRecipes(List<String> pantryItems) {
     // Sort recipes by ingredient availability
     final recipes = [...state];
@@ -123,10 +143,17 @@ final recommendedRecipesProvider = Provider<List<Recipe>>((ref) {
   final pantryItems = ref.watch(pantryProvider);
   
   final recipeNotifier = ref.read(recipeProvider.notifier);
+  
+  // Trigger backend recipe generation when pantry changes
+  if (pantryItems.isNotEmpty) {
+    Future.microtask(() {
+      recipeNotifier.generateRecipesFromBackend(
+        specificIngredients: pantryItems.map((item) => item.name).toList(),
+      );
+    });
+  }
+  
   return recipeNotifier.getRecommendedRecipes(
     pantryItems.map((item) => item.name).toList(),
   );
 });
-
-// Import the pantry provider
-import '../providers/pantry_provider.dart';
