@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { GenerateRecipeDto } from './dtos/recipe.dto';
+import { LLMAdapterService } from './llm/llm-adapter.service';
 import { RecipeCacheService } from './recipe-cache.service';
 import { RecipeLLMService } from './recipe-llm.service';
 import { RecipeSignatureService } from './recipe-signature.service';
@@ -10,7 +11,8 @@ export class RecipeService {
   constructor(
     private prisma: PrismaService,
     private signatureService: RecipeSignatureService,
-    private llmService: RecipeLLMService,
+    private llmService: RecipeLLMService, // Keep for backward compatibility
+    private llmAdapter: LLMAdapterService, // New adapter service
     private cacheService: RecipeCacheService,
   ) {}
 
@@ -105,8 +107,8 @@ export class RecipeService {
         };
       }
 
-      // 6. Cache miss - call LLM
-      const llmResponse = await this.llmService.generateRecipes(
+      // 6. Cache miss - call LLM using adapter
+      const llmResponse = await this.llmAdapter.generateRecipes(
         availableIngredients,
         normalizedDishType,
         normalizedEthnicity,

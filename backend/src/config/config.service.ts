@@ -16,10 +16,7 @@ export class AppConfigService {
 
   // Database
   get databaseUrl(): string {
-    return this.nestConfigService.get<string>(
-      'DATABASE_URL',
-      'file:./dev.db',
-    );
+    return this.nestConfigService.get<string>('DATABASE_URL', 'file:./dev.db');
   }
 
   // JWT
@@ -47,6 +44,16 @@ export class AppConfigService {
     return this.nestConfigService.get<string>('GEMINI_API_KEY');
   }
 
+  // Groq LLM
+  get groqApiKey(): string | undefined {
+    return this.nestConfigService.get<string>('GROQ_API_KEY');
+  }
+
+  // LLM Provider Selection (groq, gemini)
+  get llmProvider(): string {
+    return this.nestConfigService.get<string>('LLM_PROVIDER', 'groq');
+  }
+
   // OpenFoodFacts
   get openFoodFactsApiUrl(): string {
     return this.nestConfigService.get<string>(
@@ -57,7 +64,10 @@ export class AppConfigService {
 
   // Feature Flags
   get enableRecipeGeneration(): boolean {
-    return this.nestConfigService.get<boolean>('ENABLE_RECIPE_GENERATION', true);
+    return this.nestConfigService.get<boolean>(
+      'ENABLE_RECIPE_GENERATION',
+      true,
+    );
   }
 
   // Logging
@@ -79,9 +89,9 @@ export class AppConfigService {
   validateConfig(): void {
     const requiredConfigs = ['JWT_SECRET'];
 
-    if (this.enableRecipeGeneration && !this.geminiApiKey) {
+    if (this.enableRecipeGeneration && !this.geminiApiKey && !this.groqApiKey) {
       console.warn(
-        '⚠️ WARNING: GEMINI_API_KEY is not set. Recipe generation will fail.',
+        '⚠️ WARNING: Neither GROQ_API_KEY nor GEMINI_API_KEY is set. Recipe generation will fail.',
       );
     }
 
