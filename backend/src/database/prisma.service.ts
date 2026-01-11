@@ -1,62 +1,40 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaLibSql } from '@prisma/adapter-libsql';
-
-type PrismaClient = any;
+import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
 @Injectable()
-export class PrismaService implements OnModuleInit, OnModuleDestroy {
-  private prisma: any;
+export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
 
   constructor() {
-    // Create adapter with libsql config
-    const adapter = new PrismaLibSql({
-      url: 'file:./dev.db',
-    });
-    
-    // Initialize Prisma Client with adapter
-    const { PrismaClient: Client } = require('@prisma/client');
-    this.prisma = new Client({ adapter });
+    const pool = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+    super({ adapter: pool });
   }
 
   async onModuleInit() {
-    await this.prisma.$connect();
+    await this.$connect();
   }
 
   async onModuleDestroy() {
-    await this.prisma.$disconnect();
+    await this.$disconnect();
   }
 
-  // Expose prisma client properties
-  get user() {
-    return this.prisma.user;
-  }
+  // Expose prisma client properties for backward compatibility if needed, 
+  // though extending PrismaClient makes 'this.user' etc available directly on 'this'.
+  // We can keep the getters if the rest of the app relies on specific property access 
+  // or just use 'this' in the service consumers if they inject PrismaService.
+  // The previous implementation had explicit getters. Since we extend PrismaClient, 
+  // 'this.user' is available. 
+  // However, to ensure 100% compatibility with previous usage 'this.prisma.user', 
+  // we might need to check how it's used.
+  // The previous code had `this.prisma` property.
+  // If usage is `prismaService.user`, `this.user` works.
+  // If usage is `prismaService.prisma.user`, we'd need a `prisma` property.
+  // Looking at getters: `get user() { return this.prisma.user; }` maps `service.user` to `inner.user`.
+  // By extending, `service.user` exists directly.
+  // So simply extending is enough for `service.user`.
 
-  get pantryItem() {
-    return this.prisma.pantryItem;
-  }
-
-  get pantryLog() {
-    return this.prisma.pantryLog;
-  }
-
-  get scanLog() {
-    return this.prisma.scanLog;
-  }
-
-  get recipeCache() {
-    return this.prisma.recipeCache;
-  }
-
-  get recipeRequest() {
-    return this.prisma.recipeRequest;
-  }
-
-  get ingredientMaster() {
-    return this.prisma.ingredientMaster;
-  }
-
-  // Also expose the raw prisma client for other operations
+  // The previous service also had `getPrisma()`.
   getPrisma() {
-    return this.prisma;
+    return this;
   }
 }

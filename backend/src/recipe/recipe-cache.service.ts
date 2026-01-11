@@ -3,7 +3,7 @@ import { PrismaService } from '../database/prisma.service';
 
 @Injectable()
 export class RecipeCacheService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   /**
    * Look up cached recipes by signature
@@ -56,9 +56,11 @@ export class RecipeCacheService {
     try {
       const recipes = await this.prisma.recipeCache.findMany({
         where: {
-          tags: {
-            hasSome: tagsToMatch,
-          },
+          OR: tagsToMatch.map((tag) => ({
+            tags: {
+              array_contains: tag,
+            },
+          })),
           expiresAt: {
             gt: new Date(), // Only non-expired recipes
           },
