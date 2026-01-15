@@ -4,6 +4,8 @@ import { DatabaseModule } from '../database/database.module';
 import { BarcodeService } from './barcode.service';
 import { ImageService } from './image.service';
 import { IngredientNormalizerService } from './ingredient-normalizer.service';
+import { ProductCacheService } from './product-cache.service';
+import { ProductNameService } from './product-name.service';
 import { ScanController } from './scan.controller';
 import { ScanService } from './scan.service';
 
@@ -15,6 +17,8 @@ import { ScanService } from './scan.service';
     BarcodeService,
     ImageService,
     IngredientNormalizerService,
+    ProductCacheService,
+    ProductNameService,
   ],
   exports: [ScanService],
 })

@@ -9,6 +9,26 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// Product Cache - stores barcode lookups to avoid repeated API/LLM calls
+model ProductCache {
+  id           String   @id @default(cuid())
+  barcode      String   @unique // The scanned barcode
+  productName  String // Clean product name (from LLM or API)
+  brand        String? // Brand name if available
+  category     String? // Product category
+  quantity     String? // Quantity string (e.g., "1kg", "500ml")
+  imageUrl     String? // Product image URL if available
+  source       String   @default("openfoodfacts") // "openfoodfacts", "manual"
+  rawData      Json? // Original API response for reference
+  hitCount     Int      @default(0) // How many times this was looked up
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([barcode])
+  @@index([productName])
+  @@map("product_cache")
+}
+
 model User {
   id                String   @id @default(cuid())
   email             String   @unique

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 import { PrismaService } from '../database/prisma.service';
-import { IngredientNormalizerService } from './ingredient-normalizer.service';
+import { ProductCacheService } from './product-cache.service';
+import { ProductNameService } from './product-name.service';
 
 // OpenFoodFacts API response types
 interface OpenFoodFactsProduct {
@@ -30,7 +31,8 @@ export class BarcodeService {
   private readonly OPENFOODFACTS_API = 'https://world.openfoodfacts.org/api/v0';
 
   constructor(
-    private normalizer: IngredientNormalizerService,
+    private productNameService: ProductNameService,
+    private productCacheService: ProductCacheService,
     private prisma: PrismaService,
   ) {}
 
@@ -57,7 +59,45 @@ export class BarcodeService {
         };
       }
 
-      // Query OpenFoodFacts API
+      // 1. Check cache first - avoid API/LLM calls if we have this product
+      const cachedProduct =
+        await this.productCacheService.getByBarcode(barcode);
+      if (cachedProduct) {
+        // Parse quantity from cached data
+        let quantityFromCache = 1;
+        let unitFromCache = 'pcs';
+        if (cachedProduct.quantity) {
+          const qtyMatch = cachedProduct.quantity.match(
+            /(\d+(?:\.\d+)?)\s*(g|kg|ml|l|oz|lb)?/i,
+          );
+          if (qtyMatch) {
+            quantityFromCache = parseFloat(qtyMatch[1]);
+            if (qtyMatch[2]) {
+              unitFromCache = qtyMatch[2].toLowerCase();
+            }
+          }
+        }
+
+        return {
+          success: true,
+          ingredient: {
+            name: cachedProduct.productName,
+            quantity: quantityFromCache,
+            unit: unitFromCache,
+            confidence: 0.95, // Higher confidence for cached results
+          },
+          raw_detection: {
+            code: barcode,
+            product_name: cachedProduct.productName,
+            categories: cachedProduct.category,
+            brands: cachedProduct.brand,
+            quantity: cachedProduct.quantity,
+            source: 'cache',
+          },
+        };
+      }
+
+      // 2. Query OpenFoodFacts API
       const response = await axios.get<OpenFoodFactsResponse>(
         `${this.OPENFOODFACTS_API}/product/${barcode}.json`,
         {
@@ -116,10 +156,15 @@ export class BarcodeService {
         }
       }
 
-      // For barcode scans, use the full product name directly
-      // Don't normalize to generic ingredients - we want "Pintola Peanut Butter" not just "butter"
-      // Just clean up the name by removing excessive whitespace and trimming
-      const cleanedProductName = productName.replace(/\s+/g, ' ').trim();
+      // Use LLM to extract a clean, complete product name
+      // This handles cases like "PINTOLA" -> "Pintola Peanut Butter"
+      const cleanedProductName =
+        await this.productNameService.extractProductName(
+          productName,
+          productData.brands,
+          productData.categories,
+          productData.quantity,
+        );
 
       // Validate the product name
       if (!cleanedProductName || cleanedProductName.length < 2) {
@@ -128,6 +173,17 @@ export class BarcodeService {
           error: 'Unable to extract valid product name',
         };
       }
+
+      // 3. Cache the result for future lookups
+      await this.productCacheService.cacheProduct({
+        barcode,
+        productName: cleanedProductName,
+        brand: productData.brands,
+        category: productData.categories,
+        quantity: productData.quantity,
+        rawData: productData as unknown as Record<string, unknown>,
+        source: 'openfoodfacts',
+      });
 
       return {
         success: true,
@@ -143,6 +199,7 @@ export class BarcodeService {
           categories: productData.categories,
           brands: productData.brands,
           quantity: productData.quantity,
+          source: 'openfoodfacts',
         },
       };
     } catch (error) {
@@ -174,7 +231,7 @@ export class BarcodeService {
    * Fallback: Try to identify product from barcode using local cache
    * (useful when API is down)
    */
-  scanBarcodeOffline(_barcode: string): {
+  async scanBarcodeOffline(barcode: string): Promise<{
     success: boolean;
     ingredient?: {
       name: string;
@@ -183,12 +240,38 @@ export class BarcodeService {
       confidence: number;
     };
     error?: string;
-  } {
-    // Check if we have this barcode cached in logs (optional optimization)
-    // For MVP, just return an error
+  }> {
+    // Try to get from cache
+    const cachedProduct = await this.productCacheService.getByBarcode(barcode);
+    if (cachedProduct) {
+      let quantityFromCache = 1;
+      let unitFromCache = 'pcs';
+      if (cachedProduct.quantity) {
+        const qtyMatch = cachedProduct.quantity.match(
+          /(\d+(?:\.\d+)?)\s*(g|kg|ml|l|oz|lb)?/i,
+        );
+        if (qtyMatch) {
+          quantityFromCache = parseFloat(qtyMatch[1]);
+          if (qtyMatch[2]) {
+            unitFromCache = qtyMatch[2].toLowerCase();
+          }
+        }
+      }
+
+      return {
+        success: true,
+        ingredient: {
+          name: cachedProduct.productName,
+          quantity: quantityFromCache,
+          unit: unitFromCache,
+          confidence: 0.9,
+        },
+      };
+    }
+
     return {
       success: false,
-      error: 'Offline mode not yet implemented',
+      error: 'Product not found in cache',
     };
   }
 }
