@@ -50,8 +50,7 @@ class MyApp extends ConsumerWidget {
           seedColor: AppColors.primary,
           primary: AppColors.primary,
           secondary: AppColors.accent,
-          background: AppColors.background,
-          surface: AppColors.surface,
+          surface: AppColors.background,
         ),
         scaffoldBackgroundColor: AppColors.background,
         fontFamily: AppTypography.fontFamily,
@@ -73,7 +72,7 @@ class MyApp extends ConsumerWidget {
           iconTheme: IconThemeData(color: AppColors.textPrimary),
           titleTextStyle: AppTypography.h3,
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: AppColors.surface,
           elevation: 0,
           shape: RoundedRectangleBorder(
