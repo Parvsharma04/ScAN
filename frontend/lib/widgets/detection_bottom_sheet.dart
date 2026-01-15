@@ -4,6 +4,9 @@ import 'package:vibration/vibration.dart';
 import 'dart:io';
 import '../core/theme/app_theme.dart';
 import '../models/detection_result.dart';
+import '../models/grocery_item.dart';
+import '../providers/pantry_provider.dart';
+import 'package:uuid/uuid.dart';
 import 'quantity_selector_sheet.dart';
 
 class DetectionBottomSheet extends ConsumerStatefulWidget {
@@ -369,22 +372,61 @@ class _DetectionBottomSheetState extends ConsumerState<DetectionBottomSheet> {
     }
 
     if (mounted) {
-      // Store values before popping
-      final itemName = selectedItem;
-      final imagePath = widget.imagePath;
-      final confidence = widget.result.confidence;
-      
       Navigator.pop(context);
       
-      // Show quantity selector - QuantitySelectorSheet now handles pantry logic itself
+      // Show quantity selector
       await showModalBottomSheet(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (context) => QuantitySelectorSheet(
-          itemName: itemName,
-          imagePath: imagePath,
-          confidence: confidence,
+          itemName: selectedItem,
+          imagePath: widget.imagePath,
+          onAdd: (item) async {
+            try {
+              await ref.read(pantryProvider.notifier).addItem(item);
+              
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                        const SizedBox(width: 8),
+                        Text('${item.name} added to pantry'),
+                      ],
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: AppColors.success,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    margin: const EdgeInsets.all(AppSpacing.md),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
+                        const SizedBox(width: 8),
+                        Text('Failed to add ${item.name}: ${e.toString().replaceAll('Exception:', '').trim()}'),
+                      ],
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: AppColors.error,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    margin: const EdgeInsets.all(AppSpacing.md),
+                  ),
+                );
+              }
+            }
+          },
         ),
       );
     }
