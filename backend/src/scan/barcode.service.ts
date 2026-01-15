@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { ProductCacheService } from './product-cache.service';
 import { ProductNameService } from './product-name.service';
@@ -34,7 +35,7 @@ export class BarcodeService {
     private productNameService: ProductNameService,
     private productCacheService: ProductCacheService,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   /**
    * Scan a barcode and retrieve product information from OpenFoodFacts
@@ -181,7 +182,7 @@ export class BarcodeService {
         brand: productData.brands,
         category: productData.categories,
         quantity: productData.quantity,
-        rawData: productData as unknown as Record<string, unknown>,
+        rawData: productData as unknown as Prisma.InputJsonValue,
         source: 'openfoodfacts',
       });
 

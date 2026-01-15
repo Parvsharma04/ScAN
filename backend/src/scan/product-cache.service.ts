@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { Prisma } from '@prisma/client';
 
 interface CachedProduct {
   barcode: string;
@@ -18,13 +19,13 @@ interface ProductCacheInput {
   category?: string;
   quantity?: string;
   imageUrl?: string;
-  rawData?: Record<string, unknown>;
+  rawData?: Prisma.InputJsonValue;
   source?: string;
 }
 
 @Injectable()
 export class ProductCacheService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   /**
    * Look up a product by barcode in the cache
@@ -79,7 +80,7 @@ export class ProductCacheService {
           category: input.category ?? null,
           quantity: input.quantity ?? null,
           imageUrl: input.imageUrl ?? null,
-          rawData: input.rawData ?? null,
+          rawData: input.rawData ?? Prisma.JsonNull,
           source: input.source ?? 'openfoodfacts',
           updatedAt: new Date(),
         },
@@ -90,7 +91,7 @@ export class ProductCacheService {
           category: input.category ?? null,
           quantity: input.quantity ?? null,
           imageUrl: input.imageUrl ?? null,
-          rawData: input.rawData ?? null,
+          rawData: input.rawData ?? Prisma.JsonNull,
           source: input.source ?? 'openfoodfacts',
           hitCount: 0,
         },

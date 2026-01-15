@@ -143,10 +143,6 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
                   ],
                 ),
               ),
-                    ),
-                  ),
-                ],
-              ),
 
               const SizedBox(height: AppSpacing.xl),
 
