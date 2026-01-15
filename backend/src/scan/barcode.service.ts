@@ -3,6 +3,28 @@ import axios from 'axios';
 import { PrismaService } from '../database/prisma.service';
 import { IngredientNormalizerService } from './ingredient-normalizer.service';
 
+// OpenFoodFacts API response types
+interface OpenFoodFactsProduct {
+  code?: string;
+  product_name?: string;
+  generic_name?: string;
+  categories?: string;
+  brands?: string;
+  quantity?: string;
+  product?: OpenFoodFactsProduct;
+}
+
+interface OpenFoodFactsResponse {
+  status: number;
+  product?: OpenFoodFactsProduct;
+  code?: string;
+  product_name?: string;
+  generic_name?: string;
+  categories?: string;
+  brands?: string;
+  quantity?: string;
+}
+
 @Injectable()
 export class BarcodeService {
   private readonly OPENFOODFACTS_API = 'https://world.openfoodfacts.org/api/v0';
@@ -23,7 +45,7 @@ export class BarcodeService {
       unit: string;
       confidence: number;
     };
-    raw_detection?: Record<string, any>;
+    raw_detection?: Record<string, unknown>;
     error?: string;
   }> {
     try {
@@ -36,59 +58,91 @@ export class BarcodeService {
       }
 
       // Query OpenFoodFacts API
-      const response = await axios.get(
+      const response = await axios.get<OpenFoodFactsResponse>(
         `${this.OPENFOODFACTS_API}/product/${barcode}.json`,
         {
           timeout: 5000,
         },
       );
 
-      const product = response.data;
+      const apiResponse = response.data;
 
       // Check if product was found
-      if (!product || response.data.status === 0) {
+      if (!apiResponse || apiResponse.status === 0) {
         return {
           success: false,
           error: 'Product not found in database',
         };
       }
 
-      // Extract product name
-      const productName =
-        product.product_name || product.generic_name || barcode;
+      // Extract the best product name from available fields
+      // Priority: generic_name > product_name > categories
+      const productData = apiResponse.product || apiResponse;
+      let productName = '';
 
-      if (!productName) {
-        return {
-          success: false,
-          error: 'Unable to identify product',
-        };
+      // Try generic_name first (usually cleaner)
+      if (productData.generic_name && productData.generic_name.trim()) {
+        productName = productData.generic_name;
+      }
+      // Then product_name
+      else if (productData.product_name && productData.product_name.trim()) {
+        productName = productData.product_name;
+      }
+      // Try categories as fallback
+      else if (productData.categories && productData.categories.trim()) {
+        // Get the most specific category (last one)
+        const categories = productData.categories.split(',');
+        productName = categories[categories.length - 1].trim();
       }
 
-      // Parse the product string to extract ingredient details
-      const normalized = this.normalizer.parseProductString(productName);
+      // If still no name, use barcode as fallback
+      if (!productName) {
+        productName = barcode;
+      }
 
-      // Validate the normalized ingredient
-      if (!this.normalizer.isValidIngredient(normalized.name)) {
+      // Also extract quantity from the product data if available
+      let quantityFromProduct = 1;
+      let unitFromProduct = 'pcs';
+
+      if (productData.quantity) {
+        const qtyMatch = productData.quantity.match(
+          /(\d+(?:\.\d+)?)\s*(g|kg|ml|l|oz|lb)?/i,
+        );
+        if (qtyMatch) {
+          quantityFromProduct = parseFloat(qtyMatch[1]);
+          if (qtyMatch[2]) {
+            unitFromProduct = qtyMatch[2].toLowerCase();
+          }
+        }
+      }
+
+      // For barcode scans, use the full product name directly
+      // Don't normalize to generic ingredients - we want "Pintola Peanut Butter" not just "butter"
+      // Just clean up the name by removing excessive whitespace and trimming
+      const cleanedProductName = productName.replace(/\s+/g, ' ').trim();
+
+      // Validate the product name
+      if (!cleanedProductName || cleanedProductName.length < 2) {
         return {
           success: false,
-          error: 'Unable to extract valid ingredient name',
+          error: 'Unable to extract valid product name',
         };
       }
 
       return {
         success: true,
         ingredient: {
-          name: normalized.name,
-          quantity: normalized.quantity,
-          unit: normalized.unit,
+          name: cleanedProductName,
+          quantity: quantityFromProduct,
+          unit: unitFromProduct,
           confidence: 0.9, // High confidence for barcode matches
         },
         raw_detection: {
-          code: product.code,
-          product_name: product.product_name,
-          categories: product.categories,
-          brands: product.brands,
-          quantity: product.quantity,
+          code: productData.code,
+          product_name: productData.product_name,
+          categories: productData.categories,
+          brands: productData.brands,
+          quantity: productData.quantity,
         },
       };
     } catch (error) {
@@ -120,7 +174,7 @@ export class BarcodeService {
    * Fallback: Try to identify product from barcode using local cache
    * (useful when API is down)
    */
-  async scanBarcodeOffline(barcode: string): Promise<{
+  scanBarcodeOffline(_barcode: string): {
     success: boolean;
     ingredient?: {
       name: string;
@@ -129,19 +183,12 @@ export class BarcodeService {
       confidence: number;
     };
     error?: string;
-  }> {
-    try {
-      // Check if we have this barcode cached in logs (optional optimization)
-      // For MVP, just return an error
-      return {
-        success: false,
-        error: 'Offline mode not yet implemented',
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: 'Failed to scan barcode offline',
-      };
-    }
+  } {
+    // Check if we have this barcode cached in logs (optional optimization)
+    // For MVP, just return an error
+    return {
+      success: false,
+      error: 'Offline mode not yet implemented',
+    };
   }
 }

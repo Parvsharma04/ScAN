@@ -153,7 +153,10 @@ class DetectionService {
       'berry', 'lemon', 'lime', 'garlic', 'ginger', 'chili', 'corn',
       'pumpkin', 'eggplant', 'zucchini', 'squash', 'mushroom', 'bean',
       'pea', 'dairy', 'milk', 'cheese', 'yogurt', 'bread', 'rice', 'grain',
-      'spice', 'herb', 'bottle', 'package', 'can'
+      'spice', 'herb', 'bottle', 'package', 'can', 'butter', 'peanut',
+      'almond', 'cashew', 'nut', 'spread', 'jam', 'sauce', 'oil', 'ghee',
+      'cream', 'paneer', 'curd', 'egg', 'meat', 'chicken', 'fish',
+      'snack', 'chips', 'biscuit', 'cookie', 'cereal', 'oats'
     ];
 
     final lowerLabel = label.toLowerCase();
@@ -172,6 +175,32 @@ class DetectionService {
     // Simple extraction - look for known grocery items
     final lines = text.split('\n');
     
+    // Common product types with compound names
+    final compoundProducts = [
+      'peanut butter', 'almond butter', 'cashew butter',
+      'olive oil', 'coconut oil', 'mustard oil', 'vegetable oil',
+      'soy sauce', 'hot sauce', 'tomato sauce', 'chili sauce',
+      'green chili', 'red chili', 'bell pepper',
+      'chia seeds', 'flax seeds', 'sunflower seeds',
+      'brown rice', 'basmati rice', 'white rice',
+      'wheat flour', 'rice flour', 'gram flour',
+      'dark chocolate', 'milk chocolate', 'white chocolate',
+      'green tea', 'black tea', 'herbal tea',
+      'instant coffee', 'ground coffee',
+      'orange juice', 'apple juice', 'mango juice',
+    ];
+    
+    // Check for compound products first (case insensitive)
+    final fullText = text.toLowerCase();
+    for (var product in compoundProducts) {
+      if (fullText.contains(product)) {
+        // Capitalize first letter of each word
+        return product.split(' ').map((word) => 
+          word.substring(0, 1).toUpperCase() + word.substring(1)
+        ).join(' ');
+      }
+    }
+    
     for (var line in lines) {
       final cleanLine = line.trim().toLowerCase();
       
@@ -181,6 +210,7 @@ class DetectionService {
         'rice', 'chawal', 'dal', 'lentil', 'wheat', 'gehun',
         'milk', 'doodh', 'paneer', 'curd', 'dahi', 'ghee',
         'atta', 'flour', 'sugar', 'chini', 'salt', 'namak',
+        'butter', 'peanut', 'almond', 'cashew', 'honey',
       ];
       
       for (var item in indianGroceries) {

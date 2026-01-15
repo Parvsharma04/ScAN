@@ -2,39 +2,63 @@ import 'package:flutter/material.dart';
 
 /// App-wide color scheme following the design system
 class AppColors {
-  // Primary Colors
-  static const Color primary = Color(0xFF10B981); // Fresh green
-  static const Color primaryLight = Color(0xFF34D399);
-  static const Color primaryDark = Color(0xFF059669);
+  // Primary Colors - Vibrant Teal/Cyan
+  static const Color primary = Color(0xFF00BFA6); // Vibrant teal
+  static const Color primaryLight = Color(0xFF5DF2D6);
+  static const Color primaryDark = Color(0xFF008E76);
   
-  // Accent Colors
-  static const Color accent = Color(0xFFFBBF24); // Warm yellow
-  static const Color accentLight = Color(0xFFFCD34D);
-  static const Color accentDark = Color(0xFFF59E0B);
+  // Accent Colors - Warm Coral/Orange
+  static const Color accent = Color(0xFFFF6B6B); // Vibrant coral
+  static const Color accentLight = Color(0xFFFF9E9E);
+  static const Color accentDark = Color(0xFFE85555);
   
-  // Neutral Colors
-  static const Color background = Color(0xFFFAFAFA); // Off-white
+  // Secondary accent - Golden yellow
+  static const Color secondary = Color(0xFFFFD93D);
+  static const Color secondaryLight = Color(0xFFFFE66D);
+  static const Color secondaryDark = Color(0xFFF4C430);
+  
+  // Neutral Colors - Softer backgrounds
+  static const Color background = Color(0xFFF8FAFC); // Slightly blue-tinted white
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color cardBackground = Color(0xFFF5F5F5);
+  static const Color cardBackground = Color(0xFFF1F5F9);
   
-  // Text Colors
-  static const Color textPrimary = Color(0xFF111827);
-  static const Color textSecondary = Color(0xFF6B7280);
-  static const Color textTertiary = Color(0xFF9CA3AF);
+  // Text Colors - More contrast
+  static const Color textPrimary = Color(0xFF0F172A);
+  static const Color textSecondary = Color(0xFF475569);
+  static const Color textTertiary = Color(0xFF94A3B8);
   
-  // Status Colors
-  static const Color success = Color(0xFF10B981);
+  // Status Colors - More vibrant
+  static const Color success = Color(0xFF22C55E);
   static const Color error = Color(0xFFEF4444);
-  static const Color warning = Color(0xFFF59E0B);
+  static const Color warning = Color(0xFFFBBF24);
   static const Color info = Color(0xFF3B82F6);
   
   // Overlay Colors
   static const Color overlay = Color(0x80000000);
-  static const Color shimmer = Color(0xFFE5E7EB);
+  static const Color shimmer = Color(0xFFE2E8F0);
   
   // Border Colors
-  static const Color border = Color(0xFFE5E7EB);
-  static const Color borderLight = Color(0xFFF3F4F6);
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color borderLight = Color(0xFFF1F5F9);
+  
+  // Gradient Colors
+  static const LinearGradient primaryGradient = LinearGradient(
+    colors: [Color(0xFF00BFA6), Color(0xFF00D4AA)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+  
+  static const LinearGradient accentGradient = LinearGradient(
+    colors: [Color(0xFFFF6B6B), Color(0xFFFF8E8E)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+  
+  static const LinearGradient darkGradient = LinearGradient(
+    colors: [Color(0xFF1E293B), Color(0xFF334155)],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
 }
 
 /// Typography system

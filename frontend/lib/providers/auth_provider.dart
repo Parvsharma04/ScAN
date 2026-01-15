@@ -5,12 +5,14 @@ import '../services/api_service.dart';
 class AuthState {
   final bool isAuthenticated;
   final bool isLoading;
+  final bool isInitialized;
   final String? error;
   final Map<String, dynamic>? user;
 
   AuthState({
     this.isAuthenticated = false,
     this.isLoading = false,
+    this.isInitialized = false,
     this.error,
     this.user,
   });
@@ -18,12 +20,14 @@ class AuthState {
   AuthState copyWith({
     bool? isAuthenticated,
     bool? isLoading,
+    bool? isInitialized,
     String? error,
     Map<String, dynamic>? user,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       isLoading: isLoading ?? this.isLoading,
+      isInitialized: isInitialized ?? this.isInitialized,
       error: error,
       user: user ?? this.user,
     );
@@ -34,7 +38,7 @@ class AuthState {
 class AuthNotifier extends StateNotifier<AuthState> {
   final ApiService _apiService;
 
-  AuthNotifier(this._apiService) : super(AuthState()) {
+  AuthNotifier(this._apiService) : super(AuthState(isLoading: true)) {
     _checkAuthStatus();
   }
 
@@ -42,16 +46,42 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final isAuth = await _apiService.isAuthenticated();
       if (isAuth) {
-        final user = await _apiService.getMe();
+        try {
+          final user = await _apiService.getMe();
+          state = state.copyWith(
+            isAuthenticated: true,
+            isLoading: false,
+            isInitialized: true,
+            user: user,
+          );
+        } catch (e) {
+          // Token might be expired, but we still have it stored
+          // Try to use the app without fetching user data
+          state = state.copyWith(
+            isAuthenticated: true,
+            isLoading: false,
+            isInitialized: true,
+          );
+        }
+      } else {
         state = state.copyWith(
-          isAuthenticated: true,
-          user: user,
+          isAuthenticated: false,
+          isLoading: false,
+          isInitialized: true,
         );
       }
     } catch (e) {
       // Not authenticated or error
-      state = state.copyWith(isAuthenticated: false);
+      state = state.copyWith(
+        isAuthenticated: false,
+        isLoading: false,
+        isInitialized: true,
+      );
     }
+  }
+
+  Future<void> refreshAuthStatus() async {
+    await _checkAuthStatus();
   }
 
   Future<void> register({

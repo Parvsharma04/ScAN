@@ -43,7 +43,7 @@ class PantryNotifier extends StateNotifier<List<GroceryItem>> {
     }
   }
 
-  Future<void> addItem(GroceryItem item) async {
+  Future<void> addItem(GroceryItem item, {String source = 'scan'}) async {
     try {
       // Add to backend first
       await _apiService.addToPantry(
@@ -51,13 +51,14 @@ class PantryNotifier extends StateNotifier<List<GroceryItem>> {
         quantity: item.quantity,
         unit: item.unit,
         expiryDate: null,
-        source: 'manual',
+        source: source,
         confidence: item.confidence ?? 0.8,
       );
       // Then sync to get the server-created item
       await syncWithBackend();
     } catch (e) {
       // Fallback to local storage if offline
+      print('Add to pantry error: $e');
       await _box.put(item.id, item);
       state = [...state, item];
       rethrow;

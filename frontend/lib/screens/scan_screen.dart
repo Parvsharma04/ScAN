@@ -115,9 +115,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     });
 
     try {
-      // Haptic feedback
+      // Subtle haptic feedback
       if (!kIsWeb && (await Vibration.hasVibrator() ?? false)) {
-        Vibration.vibrate(duration: 50);
+        Vibration.vibrate(duration: 20, amplitude: 50);
       }
 
       final image = await _cameraController!.takePicture();
@@ -286,14 +286,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _buildControlButton(
-                      icon: Icons.close,
+                      icon: Icons.arrow_back_ios_new_rounded,
                       onTap: () {
                         Navigator.pop(context);
                       },
                     ),
                     if (!kIsWeb)
                       _buildControlButton(
-                        icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
+                        icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
                         onTap: _toggleFlash,
                       ),
                   ],
@@ -358,25 +358,56 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
           // Processing overlay
           if (_isProcessing)
-            Container(
-              color: Colors.black.withOpacity(0.5),
-              child: const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                    SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Detecting...',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+            AnimatedOpacity(
+              opacity: _isProcessing ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 200),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.black.withOpacity(0.7),
+                      Colors.black.withOpacity(0.5),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        'Detecting...',
+                        style: AppTypography.h4.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Analyzing your item',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: Colors.white.withOpacity(0.7),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -421,17 +452,27 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     required VoidCallback onTap,
   }) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () async {
+        // Subtle haptic feedback
+        if (!kIsWeb && (await Vibration.hasVibrator() ?? false)) {
+          Vibration.vibrate(duration: 15, amplitude: 40);
+        }
+        onTap();
+      },
       child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
+        padding: const EdgeInsets.all(AppSpacing.sm + 2),
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.5),
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          color: Colors.black.withOpacity(0.35),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.15),
+            width: 1,
+          ),
         ),
         child: Icon(
           icon,
           color: Colors.white,
-          size: 24,
+          size: 22,
         ),
       ),
     );
@@ -443,27 +484,37 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     required VoidCallback onTap,
   }) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () async {
+        if (!kIsWeb && (await Vibration.hasVibrator() ?? false)) {
+          Vibration.vibrate(duration: 15, amplitude: 40);
+        }
+        onTap();
+      },
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
+              color: Colors.white.withOpacity(0.15),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withOpacity(0.25),
+                width: 1.5,
+              ),
             ),
             child: Icon(
               icon,
               color: Colors.white,
-              size: 28,
+              size: 26,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             label,
             style: AppTypography.labelSmall.copyWith(
               color: Colors.white,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -475,20 +526,44 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     return GestureDetector(
       onTap: _captureAndDetect,
       child: Container(
-        width: 72,
-        height: 72,
+        width: 76,
+        height: 76,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
             color: Colors.white,
             width: 4,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withOpacity(0.4),
+              blurRadius: 20,
+              spreadRadius: 2,
+            ),
+          ],
         ),
         child: Container(
-          margin: const EdgeInsets.all(4),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          margin: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Colors.white,
+                Colors.white.withOpacity(0.9),
+              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
             shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.15),
+                shape: BoxShape.circle,
+              ),
+            ),
           ),
         ),
       ),
@@ -501,32 +576,82 @@ class ScanReticlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = AppColors.primary
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
+      ..strokeWidth = 4
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
 
     final rect = Rect.fromCenter(
       center: Offset(size.width / 2, size.height / 2),
-      width: size.width * 0.7,
-      height: size.width * 0.7,
+      width: size.width * 0.72,
+      height: size.width * 0.72,
     );
 
-    final cornerLength = 30.0;
+    final cornerLength = 35.0;
+    final cornerRadius = 8.0;
 
+    // Draw rounded corners with glow effect
+    final glowPaint = Paint()
+      ..color = AppColors.primary.withOpacity(0.3)
+      ..strokeWidth = 8
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+
+    // Draw glow corners first
+    _drawCorners(canvas, rect, cornerLength, cornerRadius, glowPaint);
+    
+    // Draw solid corners on top
+    _drawCorners(canvas, rect, cornerLength, cornerRadius, paint);
+  }
+
+  void _drawCorners(Canvas canvas, Rect rect, double cornerLength, double cornerRadius, Paint paint) {
     // Top-left corner
-    canvas.drawLine(rect.topLeft, rect.topLeft + Offset(cornerLength, 0), paint);
-    canvas.drawLine(rect.topLeft, rect.topLeft + Offset(0, cornerLength), paint);
+    canvas.drawLine(
+      rect.topLeft + Offset(cornerRadius, 0), 
+      rect.topLeft + Offset(cornerLength, 0), 
+      paint
+    );
+    canvas.drawLine(
+      rect.topLeft + Offset(0, cornerRadius), 
+      rect.topLeft + Offset(0, cornerLength), 
+      paint
+    );
 
     // Top-right corner
-    canvas.drawLine(rect.topRight, rect.topRight + Offset(-cornerLength, 0), paint);
-    canvas.drawLine(rect.topRight, rect.topRight + Offset(0, cornerLength), paint);
+    canvas.drawLine(
+      rect.topRight + Offset(-cornerRadius, 0), 
+      rect.topRight + Offset(-cornerLength, 0), 
+      paint
+    );
+    canvas.drawLine(
+      rect.topRight + Offset(0, cornerRadius), 
+      rect.topRight + Offset(0, cornerLength), 
+      paint
+    );
 
     // Bottom-left corner
-    canvas.drawLine(rect.bottomLeft, rect.bottomLeft + Offset(cornerLength, 0), paint);
-    canvas.drawLine(rect.bottomLeft, rect.bottomLeft + Offset(0, -cornerLength), paint);
+    canvas.drawLine(
+      rect.bottomLeft + Offset(cornerRadius, 0), 
+      rect.bottomLeft + Offset(cornerLength, 0), 
+      paint
+    );
+    canvas.drawLine(
+      rect.bottomLeft + Offset(0, -cornerRadius), 
+      rect.bottomLeft + Offset(0, -cornerLength), 
+      paint
+    );
 
     // Bottom-right corner
-    canvas.drawLine(rect.bottomRight, rect.bottomRight + Offset(-cornerLength, 0), paint);
-    canvas.drawLine(rect.bottomRight, rect.bottomRight + Offset(0, -cornerLength), paint);
+    canvas.drawLine(
+      rect.bottomRight + Offset(-cornerRadius, 0), 
+      rect.bottomRight + Offset(-cornerLength, 0), 
+      paint
+    );
+    canvas.drawLine(
+      rect.bottomRight + Offset(0, -cornerRadius), 
+      rect.bottomRight + Offset(0, -cornerLength), 
+      paint
+    );
   }
 
   @override

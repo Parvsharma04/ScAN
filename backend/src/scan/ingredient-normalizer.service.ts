@@ -103,6 +103,51 @@ export class IngredientNormalizerService {
     lime: 'lime',
     strawberry: 'strawberry',
     blueberry: 'blueberry',
+
+    // Nut Butters & Spreads
+    'peanut butter': 'peanut butter',
+    peanut: 'peanut butter',
+    'pintola peanut butter': 'peanut butter',
+    pintola: 'peanut butter',
+    'almond butter': 'almond butter',
+    'cashew butter': 'cashew butter',
+    nutella: 'chocolate hazelnut spread',
+    'hazelnut spread': 'chocolate hazelnut spread',
+    jam: 'jam',
+    jelly: 'jelly',
+    marmalade: 'marmalade',
+
+    // Nuts & Seeds
+    peanuts: 'peanuts',
+    almonds: 'almonds',
+    cashews: 'cashews',
+    walnuts: 'walnuts',
+    pistachios: 'pistachios',
+    'chia seeds': 'chia seeds',
+    'flax seeds': 'flax seeds',
+    'sunflower seeds': 'sunflower seeds',
+
+    // Snacks
+    chips: 'chips',
+    biscuits: 'biscuits',
+    cookies: 'cookies',
+    crackers: 'crackers',
+    popcorn: 'popcorn',
+    namkeen: 'namkeen',
+    bhujia: 'bhujia',
+
+    // Beverages
+    tea: 'tea',
+    coffee: 'coffee',
+    juice: 'juice',
+    soda: 'soda',
+    water: 'water',
+
+    // Cereals & Breakfast
+    oats: 'oats',
+    muesli: 'muesli',
+    cornflakes: 'cornflakes',
+    cereal: 'cereal',
   };
 
   // Unit mappings and conversions
@@ -152,11 +197,29 @@ export class IngredientNormalizerService {
 
     // Remove common brand names and packaging info
     const cleanedBrand = cleaned
-      .replace(/\b(amul|britannia|everest|mdh|shan|patanjali|maggi)\b/gi, '')
-      .replace(/\b(packet|pack|box|bottle|can|tin|jar|pouch|sachet)\b/gi, '')
+      .replace(
+        /\b(amul|britannia|everest|mdh|shan|patanjali|maggi|pintola|sundrop|kissan|saffola|fortune|dabur|haldirams|parle|britannia|nestle|cadbury|heinz|del monte|tropicana|real|paperboat)\b/gi,
+        '',
+      )
+      .replace(
+        /\b(packet|pack|box|bottle|can|tin|jar|pouch|sachet|container|tub|bag)\b/gi,
+        '',
+      )
       .trim();
 
-    return this.ingredientMap[cleanedBrand] || cleanedBrand;
+    // Try to match the cleaned string first
+    if (this.ingredientMap[cleanedBrand]) {
+      return this.ingredientMap[cleanedBrand];
+    }
+
+    // Try to find partial matches in the ingredient map
+    for (const [key, value] of Object.entries(this.ingredientMap)) {
+      if (cleanedBrand.includes(key) || key.includes(cleanedBrand)) {
+        return value;
+      }
+    }
+
+    return cleanedBrand;
   }
 
   /**
@@ -167,9 +230,7 @@ export class IngredientNormalizerService {
     const input = productString.toLowerCase().trim();
 
     // Extract quantity and unit using regex
-    const quantityMatch = input.match(
-      /(\d+(?:\.\d+)?)\s*([a-z]+)?(?:\s|$)/i,
-    );
+    const quantityMatch = input.match(/(\d+(?:\.\d+)?)\s*([a-z]+)?(?:\s|$)/i);
 
     let quantity = 1;
     let unit = 'pcs';

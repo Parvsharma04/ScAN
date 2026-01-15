@@ -46,13 +46,21 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(
+        borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadius.xl),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 20,
+            offset: const Offset(0, -5),
+          ),
+        ],
       ),
       child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
@@ -72,32 +80,69 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
                 ),
               ),
 
-              Text(
-                'Add to Pantry',
-                style: AppTypography.h3,
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF00BFA6), Color(0xFF00D4AA)],
+                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: const Icon(
+                      Icons.add_shopping_cart_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Text(
+                    'Add to Pantry',
+                    style: AppTypography.h3,
+                  ),
+                ],
               ),
 
               const SizedBox(height: AppSpacing.lg),
 
               // Item Preview
-              Row(
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      image: DecorationImage(
-                        image: FileImage(File(widget.imagePath)),
-                        fit: BoxFit.cover,
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                        image: DecorationImage(
+                          image: FileImage(File(widget.imagePath)),
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      widget.itemName,
-                      style: AppTypography.h4,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        widget.itemName,
+                        style: AppTypography.h4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
                     ),
                   ),
                 ],
@@ -300,14 +345,39 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
               // Add Button
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _onAddToPantry,
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.md,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF00BFA6), Color(0xFF00D4AA)],
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withOpacity(0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ElevatedButton.icon(
+                    onPressed: _onAddToPantry,
+                    icon: const Icon(Icons.add_rounded, size: 22),
+                    label: const Text('Add to Pantry'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.md + 2,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      textStyle: AppTypography.labelLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  child: const Text('Add to Pantry'),
                 ),
               ),
 
@@ -328,8 +398,17 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: AppColors.primary,
+          gradient: const LinearGradient(
+            colors: [Color(0xFF00BFA6), Color(0xFF00D4AA)],
+          ),
           borderRadius: BorderRadius.circular(AppRadius.md),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withOpacity(0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Icon(
           icon,
@@ -343,19 +422,19 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
   IconData _getFreshnessIcon(String freshness) {
     switch (freshness) {
       case 'fresh':
-        return Icons.eco;
+        return Icons.eco_rounded;
       case 'cooked':
-        return Icons.restaurant;
+        return Icons.restaurant_rounded;
       case 'frozen':
-        return Icons.ac_unit;
+        return Icons.ac_unit_rounded;
       default:
-        return Icons.help;
+        return Icons.help_rounded;
     }
   }
 
   Future<void> _vibrate() async {
     if (await Vibration.hasVibrator() ?? false) {
-      Vibration.vibrate(duration: 50);
+      Vibration.vibrate(duration: 15, amplitude: 40);
     }
   }
 
@@ -371,9 +450,9 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
       imageUrl: widget.imagePath,
     );
 
-    // Success vibration
+    // Subtle success vibration
     if (await Vibration.hasVibrator() ?? false) {
-      Vibration.vibrate(duration: 200);
+      Vibration.vibrate(duration: 30, amplitude: 80);
     }
 
     widget.onAdd(item);
