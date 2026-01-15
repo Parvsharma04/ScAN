@@ -105,20 +105,36 @@ class GroceryItem extends HiveObject {
   static String? _inferCategory(String ingredientName) {
     final name = ingredientName.toLowerCase();
     if (name.contains('milk') || name.contains('cheese') || name.contains('butter') || 
-        name.contains('yogurt') || name.contains('paneer') || name.contains('curd')) {
+        name.contains('yogurt') || name.contains('paneer') || name.contains('curd') ||
+        name.contains('ghee') || name.contains('cream')) {
       return 'Dairy';
     } else if (name.contains('tomato') || name.contains('potato') || name.contains('onion') ||
-        name.contains('carrot') || name.contains('spinach') || name.contains('cabbage')) {
+        name.contains('carrot') || name.contains('spinach') || name.contains('cabbage') ||
+        name.contains('chili') || name.contains('garlic') || name.contains('ginger') ||
+        name.contains('cucumber') || name.contains('broccoli') || name.contains('capsicum')) {
       return 'Vegetables';
     } else if (name.contains('apple') || name.contains('banana') || name.contains('orange') ||
-        name.contains('mango') || name.contains('grape')) {
+        name.contains('mango') || name.contains('grape') || name.contains('berry') ||
+        name.contains('lemon') || name.contains('lime') || name.contains('fruit')) {
       return 'Fruits';
     } else if (name.contains('rice') || name.contains('wheat') || name.contains('flour') ||
-        name.contains('bread') || name.contains('atta')) {
+        name.contains('bread') || name.contains('atta') || name.contains('dal') ||
+        name.contains('lentil') || name.contains('cereal') || name.contains('grain')) {
       return 'Grains';
     } else if (name.contains('turmeric') || name.contains('cumin') || name.contains('pepper') ||
-        name.contains('chili') || name.contains('masala')) {
+        name.contains('chili powder') || name.contains('masala') || name.contains('salt') ||
+        name.contains('sugar') || name.contains('spice') || name.contains('herb')) {
       return 'Spices';
+    } else if (name.contains('oil') || name.contains('vinegar') || name.contains('sauce') ||
+        name.contains('ketchup') || name.contains('mayo') || name.contains('mustard')) {
+      return 'Other';
+    } else if (name.contains('peanut butter') || name.contains('jam') || name.contains('honey') ||
+        name.contains('chocolate') || name.contains('biscuit') || name.contains('chips') ||
+        name.contains('snack') || name.contains('cookie')) {
+      return 'Snacks';
+    } else if (name.contains('juice') || name.contains('tea') || name.contains('coffee') ||
+        name.contains('drink') || name.contains('water') || name.contains('beverage')) {
+      return 'Beverages';
     }
     return 'Other';
   }

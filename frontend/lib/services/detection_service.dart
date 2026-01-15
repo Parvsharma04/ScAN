@@ -172,7 +172,6 @@ class DetectionService {
 
   // Helper: Extract product name from OCR text
   String _extractProductFromText(String text) {
-    // Simple extraction - look for known grocery items
     final lines = text.split('\n');
     
     // Common product types with compound names
@@ -220,17 +219,29 @@ class DetectionService {
       }
     }
     
-    // Return first non-empty line as fallback
-    if (lines.isEmpty) return 'Unknown Item';
-    
+    // Return first reasonable line as fallback
     try {
-      return lines.firstWhere(
-        (line) => line.trim().isNotEmpty,
-        orElse: () => 'Unknown Item',
-      ).trim();
+      return _cleanProductName(
+        lines.firstWhere(
+          (line) => line.trim().length > 2 && !RegExp(r'^\d+$').hasMatch(line.trim()),
+          orElse: () => 'Unknown Item',
+        )
+      );
     } catch (e) {
       return 'Unknown Item';
     }
+  }
+
+  String _cleanProductName(String input) {
+    // Remove numbers and common units (1kg, 500g, etc.)
+    return input
+        .replaceFirst(RegExp(r'\d+\s*(kg|g|ml|l|pcs|pc|units|unit|pack|packet|gm|grams|kilogram|liter|ml)\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[^a-zA-Z0-9\s]'), ' ') // Remove special chars
+        .replaceAll(RegExp(r'\s+'), ' ') // Normalize spaces
+        .trim()
+        .split(' ')
+        .map((word) => word.isNotEmpty ? word[0].toUpperCase() + word.substring(1).toLowerCase() : '')
+        .join(' ');
   }
 
   // Clean up resources
