@@ -4,6 +4,7 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import '../models/detection_result.dart';
+import 'api_service.dart';
 
 class DetectionService {
   final BarcodeScanner? _barcodeScanner = kIsWeb ? null : BarcodeScanner();
@@ -11,6 +12,11 @@ class DetectionService {
   final ImageLabeler? _imageLabeler = kIsWeb ? null : ImageLabeler(
     options: ImageLabelerOptions(confidenceThreshold: 0.5),
   );
+  
+  // Optional API service for backend barcode lookups
+  final ApiService? _apiService;
+  
+  DetectionService({ApiService? apiService}) : _apiService = apiService;
 
   // Barcode scanning
   Future<DetectionResult?> scanBarcode(InputImage image) async {
@@ -163,11 +169,24 @@ class DetectionService {
     return groceryKeywords.any((keyword) => lowerLabel.contains(keyword));
   }
 
-  // Helper: Identify product from barcode (mock - would use API in production)
+  // Helper: Identify product from barcode using backend API
   Future<String> _identifyProductFromBarcode(String barcode) async {
-    // In production, this would call a barcode API like Open Food Facts
-    // For now, return a generic name
-    return 'Product (Barcode: ${barcode.substring(0, 8 < barcode.length ? 8 : barcode.length)}...)';
+    // Try to call backend API if available
+    if (_apiService != null) {
+      try {
+        final result = await _apiService!.scanBarcode(barcode);
+        final productName = result['productName'] ?? result['normalized'] ?? result['detectedItem'];
+        if (productName != null && productName.toString().isNotEmpty) {
+          return productName.toString();
+        }
+      } catch (e) {
+        print('Backend barcode lookup failed: $e');
+        // Fall through to local fallback
+      }
+    }
+    
+    // Fallback: return a generic name with barcode prefix
+    return 'Product (${barcode.substring(0, barcode.length > 8 ? 8 : barcode.length)}...)';
   }
 
   // Helper: Extract product name from OCR text

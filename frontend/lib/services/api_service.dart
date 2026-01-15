@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/grocery_item.dart';
@@ -8,6 +9,9 @@ import '../core/config/app_config.dart';
 class ApiService {
   // Get base URL from app config
   static String get baseUrl => AppConfig.apiBaseUrl;
+  
+  // Timeout duration for API calls
+  static Duration get timeout => Duration(seconds: int.tryParse(AppConfig.apiTimeout) ?? 30);
   
   final _storage = const FlutterSecureStorage();
   final _client = http.Client();
@@ -27,17 +31,23 @@ class ApiService {
           'password': password,
           'name': name,
         }),
-      );
+      ).timeout(timeout);
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
         await _storage.write(key: 'access_token', value: data['access_token']);
         return data;
       } else {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Registration failed');
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Registration failed');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please check your internet connection.');
     } catch (e) {
-      throw Exception('Registration error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Registration error: Unable to connect to server');
     }
   }
 
@@ -53,17 +63,23 @@ class ApiService {
           'email': email,
           'password': password,
         }),
-      );
+      ).timeout(timeout);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         await _storage.write(key: 'access_token', value: data['access_token']);
         return data;
       } else {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Login failed');
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Login failed');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please check your internet connection.');
     } catch (e) {
-      throw Exception('Login error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Login error: Unable to connect to server');
     }
   }
 
@@ -82,15 +98,23 @@ class ApiService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-      );
+      ).timeout(timeout);
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
+      } else if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
       } else {
         throw Exception('Failed to get user info');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout');
     } catch (e) {
-      throw Exception('Get user error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Get user error: Unable to connect to server');
     }
   }
 
@@ -107,15 +131,24 @@ class ApiService {
           'Authorization': 'Bearer $token',
         },
         body: jsonEncode({'barcode': barcode}),
-      );
+      ).timeout(timeout);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         return jsonDecode(response.body);
+      } else if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
       } else {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Barcode scan failed');
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Barcode scan failed');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please try again.');
     } catch (e) {
-      throw Exception('Barcode scan error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Barcode scan error: Unable to connect to server');
     }
   }
 
@@ -131,15 +164,24 @@ class ApiService {
           'Authorization': 'Bearer $token',
         },
         body: jsonEncode({'imageBase64': imageBase64}),
-      );
+      ).timeout(Duration(seconds: 60)); // Longer timeout for image processing
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         return jsonDecode(response.body);
+      } else if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
       } else {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Image scan failed');
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Image scan failed');
       }
+    } on TimeoutException {
+      throw Exception('Image processing timeout. Please try again.');
     } catch (e) {
-      throw Exception('Image scan error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Image scan error: Unable to connect to server');
     }
   }
 
@@ -170,15 +212,24 @@ class ApiService {
           'source': source,
           'confidence': confidence,
         }),
-      );
+      ).timeout(timeout);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         return jsonDecode(response.body);
+      } else if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
       } else {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to add to pantry');
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Failed to add to pantry');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please try again.');
     } catch (e) {
-      throw Exception('Add to pantry error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Add to pantry error: Unable to connect to server');
     }
   }
 
@@ -193,16 +244,24 @@ class ApiService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-      );
+      ).timeout(timeout);
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((item) => GroceryItem.fromJson(item)).toList();
+      } else if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
       } else {
         throw Exception('Failed to get pantry');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout');
     } catch (e) {
-      throw Exception('Get pantry error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Get pantry error: Unable to connect to server');
     }
   }
 
@@ -225,13 +284,22 @@ class ApiService {
           'quantityChange': quantityChange,
           'action': action,
         }),
-      );
+      ).timeout(timeout);
 
-      if (response.statusCode != 200) {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to update pantry item');
+      if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
+      } else if (response.statusCode != 200) {
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Failed to update pantry item');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please try again.');
     } catch (e) {
-      throw Exception('Update pantry item error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Update pantry item error: Unable to connect to server');
     }
   }
 
@@ -246,13 +314,22 @@ class ApiService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-      );
+      ).timeout(timeout);
 
-      if (response.statusCode != 200) {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to remove pantry item');
+      if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
+      } else if (response.statusCode != 200) {
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Failed to remove pantry item');
       }
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please try again.');
     } catch (e) {
-      throw Exception('Remove pantry item error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Remove pantry item error: Unable to connect to server');
     }
   }
 
@@ -278,17 +355,26 @@ class ApiService {
           'Authorization': 'Bearer $token',
         },
         body: jsonEncode(body),
-      );
+      ).timeout(Duration(seconds: 90)); // Longer timeout for LLM generation
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
-        final List<dynamic> recipes = data['recipes'];
+        final List<dynamic> recipes = data['recipes'] ?? [];
         return recipes.map((recipe) => Recipe.fromJson(recipe)).toList();
+      } else if (response.statusCode == 401) {
+        await _storage.delete(key: 'access_token');
+        throw Exception('Session expired. Please login again.');
       } else {
-        throw Exception(jsonDecode(response.body)['message'] ?? 'Failed to generate recipes');
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Failed to generate recipes');
       }
+    } on TimeoutException {
+      throw Exception('Recipe generation timeout. Please try again.');
     } catch (e) {
-      throw Exception('Generate recipes error: $e');
+      if (e is Exception && e.toString().contains('Exception:')) {
+        rethrow;
+      }
+      throw Exception('Generate recipes error: Unable to connect to server');
     }
   }
 

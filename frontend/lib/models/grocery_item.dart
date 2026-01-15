@@ -85,20 +85,27 @@ class GroceryItem extends HiveObject {
 
   // JSON serialization
   factory GroceryItem.fromJson(Map<String, dynamic> json) {
+    // Handle both string and numeric IDs
+    final id = json['id']?.toString() ?? '';
+    // Support both 'ingredientName' (backend) and 'name' (frontend) formats
+    final name = (json['ingredientName'] ?? json['name'] ?? 'Unknown') as String;
+    
     return GroceryItem(
-      id: json['id'] as String,
-      name: json['ingredientName'] as String,
-      category: _inferCategory(json['ingredientName'] as String),
-      quantity: (json['quantity'] as num).toDouble(),
+      id: id,
+      name: name,
+      category: json['category'] as String? ?? _inferCategory(name),
+      quantity: (json['quantity'] as num?)?.toDouble() ?? 1.0,
       unit: json['unit'] as String? ?? 'pcs',
-      freshness: 'fresh',
+      freshness: json['freshness'] as String? ?? 'fresh',
       addedDate: json['createdAt'] != null 
           ? DateTime.parse(json['createdAt'] as String)
-          : DateTime.now(),
-      imageUrl: null,
-      barcode: null,
+          : (json['addedDate'] != null 
+              ? DateTime.parse(json['addedDate'] as String)
+              : DateTime.now()),
+      imageUrl: json['imageUrl'] as String?,
+      barcode: json['barcode'] as String?,
       confidence: (json['confidence'] as num?)?.toDouble(),
-      isUsed: false,
+      isUsed: json['isUsed'] as bool? ?? false,
     );
   }
 

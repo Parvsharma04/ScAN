@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -8,28 +9,33 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../core/theme/app_theme.dart';
 import '../widgets/detection_bottom_sheet.dart';
 import '../services/detection_service.dart';
+import '../services/api_service.dart';
+import '../providers/auth_provider.dart';
 import '../models/detection_result.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 
-class ScanScreen extends StatefulWidget {
+class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({super.key});
 
   @override
-  State<ScanScreen> createState() => _ScanScreenState();
+  ConsumerState<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
+class _ScanScreenState extends ConsumerState<ScanScreen> with WidgetsBindingObserver {
   CameraController? _cameraController;
   List<CameraDescription>? _cameras;
   bool _isFlashOn = false;
   bool _isProcessing = false;
-  final DetectionService _detectionService = DetectionService();
+  late DetectionService _detectionService;
   final ImagePicker _imagePicker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Initialize detection service with API service for backend barcode lookups
+    final apiService = ref.read(apiServiceProvider);
+    _detectionService = DetectionService(apiService: apiService);
     _initializeCamera();
   }
 

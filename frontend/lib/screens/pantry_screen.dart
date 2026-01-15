@@ -18,6 +18,46 @@ class PantryScreen extends ConsumerWidget {
         title: const Text('My Pantry'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.sync),
+            tooltip: 'Sync with server',
+            onPressed: () async {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Syncing pantry...'),
+                  duration: Duration(seconds: 1),
+                ),
+              );
+              try {
+                await ref.read(pantryProvider.notifier).syncWithBackend();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('Pantry synced successfully'),
+                      backgroundColor: AppColors.success,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Sync failed: ${e.toString().replaceAll('Exception:', '').trim()}'),
+                      backgroundColor: AppColors.error,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                    ),
+                  );
+                }
+              }
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
               // Implement search

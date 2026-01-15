@@ -18,45 +18,139 @@ class RecipeScreen extends ConsumerWidget {
         title: const Text('Recipes'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh Recipes',
+            onPressed: () async {
+              // Show loading indicator
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Generating new recipes...'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+              
+              // Trigger recipe generation from backend
+              await ref.read(recipeProvider.notifier).generateRecipesFromBackend(
+                ethnicity: 'indian',
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.filter_list),
             onPressed: () {
               // Show filter options
+              _showFilterDialog(context, ref);
             },
           ),
         ],
       ),
       body: recommendedRecipes.isEmpty
-          ? _buildEmptyState()
+          ? _buildEmptyState(context, ref)
           : _buildRecipeList(context, ref, recommendedRecipes),
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.restaurant_outlined,
-            size: 120,
-            color: AppColors.textTertiary,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'No recipes available',
-            style: AppTypography.h3.copyWith(
-              color: AppColors.textSecondary,
+  void _showFilterDialog(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Recipe Filters'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Indian Cuisine'),
+              leading: const Icon(Icons.restaurant),
+              onTap: () {
+                Navigator.pop(context);
+                ref.read(recipeProvider.notifier).generateRecipesFromBackend(
+                  ethnicity: 'indian',
+                );
+              },
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Add items to your pantry to see recipe suggestions',
-            style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.textTertiary,
+            ListTile(
+              title: const Text('Quick Meals (< 30 min)'),
+              leading: const Icon(Icons.timer),
+              onTap: () {
+                Navigator.pop(context);
+                ref.read(recipeProvider.notifier).generateRecipesFromBackend(
+                  dishType: 'quick',
+                );
+              },
             ),
-            textAlign: TextAlign.center,
+            ListTile(
+              title: const Text('Vegetarian'),
+              leading: const Icon(Icons.eco),
+              onTap: () {
+                Navigator.pop(context);
+                ref.read(recipeProvider.notifier).generateRecipesFromBackend(
+                  dietaryRestrictions: ['vegetarian'],
+                );
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context, WidgetRef ref) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.restaurant_outlined,
+              size: 120,
+              color: AppColors.textTertiary,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'No recipes available',
+              style: AppTypography.h3.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Add items to your pantry or tap the button below to generate recipes',
+              style: AppTypography.bodyMedium.copyWith(
+                color: AppColors.textTertiary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            ElevatedButton.icon(
+              onPressed: () async {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Generating recipes...'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+                await ref.read(recipeProvider.notifier).generateRecipesFromBackend(
+                  ethnicity: 'indian',
+                );
+              },
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('Generate Recipes'),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xl,
+                  vertical: AppSpacing.md,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
