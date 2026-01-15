@@ -1,27 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vibration/vibration.dart';
 import 'dart:io';
 import '../core/theme/app_theme.dart';
 import '../models/grocery_item.dart';
+import '../providers/pantry_provider.dart';
 import 'package:uuid/uuid.dart';
 
-class QuantitySelectorSheet extends StatefulWidget {
+class QuantitySelectorSheet extends ConsumerStatefulWidget {
   final String itemName;
   final String imagePath;
-  final Function(GroceryItem) onAdd;
+  final double? confidence;
 
   const QuantitySelectorSheet({
     super.key,
     required this.itemName,
     required this.imagePath,
-    required this.onAdd,
+    this.confidence,
   });
 
   @override
-  State<QuantitySelectorSheet> createState() => _QuantitySelectorSheetState();
+  ConsumerState<QuantitySelectorSheet> createState() => _QuantitySelectorSheetState();
 }
 
-class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
+class _QuantitySelectorSheetState extends ConsumerState<QuantitySelectorSheet> {
   double _quantity = 1;
   String _unit = 'pcs';
   String _freshness = 'fresh';
@@ -444,6 +446,7 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
       freshness: _freshness,
       addedDate: DateTime.now(),
       imageUrl: widget.imagePath,
+      confidence: widget.confidence,
     );
 
     // Subtle success vibration
@@ -451,10 +454,51 @@ class _QuantitySelectorSheetState extends State<QuantitySelectorSheet> {
       Vibration.vibrate(duration: 30, amplitude: 80);
     }
 
-    widget.onAdd(item);
-    
-    if (mounted) {
-      Navigator.pop(context);
+    try {
+      await ref.read(pantryProvider.notifier).addItem(item);
+      
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Text('${item.name} added to pantry'),
+              ],
+            ),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: AppColors.success,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            margin: const EdgeInsets.all(AppSpacing.md),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Failed to add ${item.name}: ${e.toString().replaceAll('Exception:', '').trim()}'),
+                ),
+              ],
+            ),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: AppColors.error,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            margin: const EdgeInsets.all(AppSpacing.md),
+          ),
+        );
+      }
     }
   }
 }
