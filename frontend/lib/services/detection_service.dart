@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
@@ -5,16 +6,27 @@ import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import '../models/detection_result.dart';
 
 class DetectionService {
-  final BarcodeScanner _barcodeScanner = BarcodeScanner();
-  final TextRecognizer _textRecognizer = TextRecognizer();
-  final ImageLabeler _imageLabeler = ImageLabeler(
+  final BarcodeScanner? _barcodeScanner = kIsWeb ? null : BarcodeScanner();
+  final TextRecognizer? _textRecognizer = kIsWeb ? null : TextRecognizer();
+  final ImageLabeler? _imageLabeler = kIsWeb ? null : ImageLabeler(
     options: ImageLabelerOptions(confidenceThreshold: 0.5),
   );
 
   // Barcode scanning
   Future<DetectionResult?> scanBarcode(InputImage image) async {
+    if (kIsWeb) {
+      print('Barcode scanning is not supported on Web. Returning mock result.');
+      return DetectionResult(
+        primaryPrediction: 'Mock Product (Web)',
+        confidence: 0.9,
+        detectionType: 'barcode',
+        rawData: 'WEB_MOCK_BARCODE',
+        alternatives: [],
+      );
+    }
+
     try {
-      final barcodes = await _barcodeScanner.processImage(image);
+      final barcodes = await _barcodeScanner!.processImage(image);
       
       if (barcodes.isEmpty) return null;
 
@@ -41,8 +53,13 @@ class DetectionService {
 
   // Text recognition (OCR)
   Future<DetectionResult?> recognizeText(InputImage image) async {
+    if (kIsWeb) {
+      print('Text recognition is not supported on Web.');
+      return null;
+    }
+
     try {
-      final recognizedText = await _textRecognizer.processImage(image);
+      final recognizedText = await _textRecognizer!.processImage(image);
       
       if (recognizedText.text.isEmpty) return null;
 
@@ -66,8 +83,21 @@ class DetectionService {
 
   // Image labeling (grocery detection)
   Future<DetectionResult?> detectGrocery(InputImage image) async {
+    if (kIsWeb) {
+      print('Image labeling is not supported on Web. Returning mock result.');
+      return DetectionResult(
+        primaryPrediction: 'Apple (Mock Web)',
+        confidence: 0.85,
+        detectionType: 'image',
+        alternatives: [
+          Alternative(label: 'Fruit', confidence: 0.95),
+          Alternative(label: 'Red Apple', confidence: 0.8),
+        ],
+      );
+    }
+
     try {
-      final labels = await _imageLabeler.processImage(image);
+      final labels = await _imageLabeler!.processImage(image);
       
       if (labels.isEmpty) return null;
 
@@ -99,11 +129,11 @@ class DetectionService {
   Future<DetectionResult?> detectItem(InputImage image) async {
     // Try barcode first (most accurate)
     final barcodeResult = await scanBarcode(image);
-    if (barcodeResult != null) return barcodeResult;
+    if (barcodeResult != null && !kIsWeb) return barcodeResult;
 
     // Try image labeling
     final imageResult = await detectGrocery(image);
-    if (imageResult != null && imageResult.confidence > 0.6) {
+    if (imageResult != null && (kIsWeb || imageResult.confidence > 0.6)) {
       return imageResult;
     }
 
@@ -134,7 +164,7 @@ class DetectionService {
   Future<String> _identifyProductFromBarcode(String barcode) async {
     // In production, this would call a barcode API like Open Food Facts
     // For now, return a generic name
-    return 'Product (Barcode: ${barcode.substring(0, 8)}...)';
+    return 'Product (Barcode: ${barcode.substring(0, 8 < barcode.length ? 8 : barcode.length)}...)';
   }
 
   // Helper: Extract product name from OCR text
@@ -161,16 +191,22 @@ class DetectionService {
     }
     
     // Return first non-empty line as fallback
-    return lines.firstWhere(
-      (line) => line.trim().isNotEmpty,
-      orElse: () => 'Unknown Item',
-    ).trim();
+    if (lines.isEmpty) return 'Unknown Item';
+    
+    try {
+      return lines.firstWhere(
+        (line) => line.trim().isNotEmpty,
+        orElse: () => 'Unknown Item',
+      ).trim();
+    } catch (e) {
+      return 'Unknown Item';
+    }
   }
 
   // Clean up resources
   void dispose() {
-    _barcodeScanner.close();
-    _textRecognizer.close();
-    _imageLabeler.close();
+    _barcodeScanner?.close();
+    _textRecognizer?.close();
+    _imageLabeler?.close();
   }
 }

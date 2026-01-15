@@ -7,7 +7,7 @@ class AppConfig {
   
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:3000',
+    defaultValue: 'http://192.168.1.35:3000',
   );
   
   static const String apiTimeout = String.fromEnvironment(

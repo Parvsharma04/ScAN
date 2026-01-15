@@ -3,7 +3,8 @@ import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:vibration/vibration.dart';
-import 'dart:io';
+import 'dart:io' show File;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../core/theme/app_theme.dart';
 import '../widgets/detection_bottom_sheet.dart';
 import '../services/detection_service.dart';
@@ -42,6 +43,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (kIsWeb) return; // Lifecycle doesn't behave the same on web
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) {
       return;
@@ -55,10 +57,12 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _initializeCamera() async {
-    final status = await Permission.camera.request();
-    if (!status.isGranted) {
-      _showPermissionDeniedDialog();
-      return;
+    if (!kIsWeb) {
+      final status = await Permission.camera.request();
+      if (!status.isGranted) {
+        _showPermissionDeniedDialog();
+        return;
+      }
     }
 
     try {
@@ -71,7 +75,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _cameras![0],
         ResolutionPreset.high,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
+        imageFormatGroup: kIsWeb ? ImageFormatGroup.jpeg : ImageFormatGroup.jpeg,
       );
 
       await _cameraController!.initialize();
@@ -85,7 +89,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _toggleFlash() async {
-    if (_cameraController == null) return;
+    if (_cameraController == null || kIsWeb) return;
 
     try {
       await _cameraController!.setFlashMode(
@@ -112,14 +116,24 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
     try {
       // Haptic feedback
-      if (await Vibration.hasVibrator() ?? false) {
+      if (!kIsWeb && (await Vibration.hasVibrator() ?? false)) {
         Vibration.vibrate(duration: 50);
       }
 
       final image = await _cameraController!.takePicture();
-      final inputImage = InputImage.fromFilePath(image.path);
-
-      final result = await _detectionService.detectItem(inputImage);
+      
+      DetectionResult? result;
+      if (kIsWeb) {
+        // On Web, we bypass InputImage creation and use dummy
+        // We pass a dummy InputImage because DetectionService expects one, 
+        // but it will ignore it due to kIsWeb check inside DetectionService.
+        // Since we can't easily create a dummy without a real path, 
+        // we'll pass any path or handle it.
+        result = await _detectionService.detectItem(InputImage.fromFilePath('web_mock'));
+      } else {
+        final inputImage = InputImage.fromFilePath(image.path);
+        result = await _detectionService.detectItem(inputImage);
+      }
 
       if (mounted && result != null) {
         await _showDetectionResult(result, image.path);
@@ -150,8 +164,13 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     });
 
     try {
-      final inputImage = InputImage.fromFilePath(image.path);
-      final result = await _detectionService.detectItem(inputImage);
+      DetectionResult? result;
+      if (kIsWeb) {
+        result = await _detectionService.detectItem(InputImage.fromFilePath('web_mock'));
+      } else {
+        final inputImage = InputImage.fromFilePath(image.path);
+        result = await _detectionService.detectItem(inputImage);
+      }
 
       if (mounted && result != null) {
         await _showDetectionResult(result, image.path);
@@ -222,6 +241,39 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
           // Overlay with reticle
           _buildOverlay(),
 
+          // Web Warning Overlay
+          if (kIsWeb)
+            Positioned(
+              top: 100,
+              left: 20,
+              right: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.9),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: Colors.black87),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        'Scanning is limited on Web. Mock data will be used. For full features, use the mobile app.',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: Colors.black87,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
           // Top controls
           Positioned(
             top: 0,
@@ -236,13 +288,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                     _buildControlButton(
                       icon: Icons.close,
                       onTap: () {
-                        // Navigate back if needed
+                        Navigator.pop(context);
                       },
                     ),
-                    _buildControlButton(
-                      icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
-                      onTap: _toggleFlash,
-                    ),
+                    if (!kIsWeb)
+                      _buildControlButton(
+                        icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
+                        onTap: _toggleFlash,
+                      ),
                   ],
                 ),
               ),
@@ -291,7 +344,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                             icon: Icons.info_outline_rounded,
                             label: 'Help',
                             onTap: () {
-                              // Show help dialog
+                              _showHelpDialog();
                             },
                           ),
                         ],
@@ -327,6 +380,31 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  void _showHelpDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Scanning Tips'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('• Keep the item centered in the frame.'),
+            Text('• Ensure there is good lighting.'),
+            Text('• Hold the camera steady for a second.'),
+            Text('• Barcodes work best if they are flat.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Got it'),
+          ),
         ],
       ),
     );
