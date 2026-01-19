@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'core/theme/app_theme.dart';
 import 'models/grocery_item.dart';
-import 'screens/main_screen.dart';
+import 'screens/main_screen_v2.dart';
 import 'screens/login_screen.dart';
 import 'providers/auth_provider.dart';
 
@@ -125,7 +125,7 @@ class MyApp extends ConsumerWidget {
       home: authState.isLoading || !authState.isInitialized
           ? const _SplashScreen()
           : authState.isAuthenticated 
-              ? const MainScreen() 
+              ? const MainScreenV2() 
               : const LoginScreen(),
     );
   }
