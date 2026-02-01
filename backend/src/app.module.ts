@@ -6,6 +6,7 @@ import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { RecipeModule } from './recipe/recipe.module';
 import { ScanModule } from './scan/scan.module';
+import { LoggerModule } from './logger/logger.module';
 
 @Module({
   imports: [
@@ -14,8 +15,9 @@ import { ScanModule } from './scan/scan.module';
     AuthModule,
     ScanModule,
     RecipeModule,
+    LoggerModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }
