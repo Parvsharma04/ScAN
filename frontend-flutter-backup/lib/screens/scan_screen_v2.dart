@@ -8,6 +8,7 @@ import 'dart:io' show File;
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../core/theme/app_theme.dart';
+import '../core/utils/error_handler.dart';
 import '../services/detection_service.dart';
 import '../services/api_service.dart';
 import '../providers/auth_provider.dart';
@@ -21,6 +22,15 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import 'package:uuid/uuid.dart';
 
+/// State enum for cleaner scan state transitions
+enum ScanState {
+  idle,       // Ready to scan
+  scanning,   // Actively scanning camera stream
+  processing, // Detected something, processing result
+  success,    // Successfully detected item
+  error,      // An error occurred
+}
+
 class ScanScreenV2 extends ConsumerStatefulWidget {
   const ScanScreenV2({super.key});
 
@@ -33,18 +43,21 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
   CameraController? _cameraController;
   List<CameraDescription>? _cameras;
   bool _isFlashOn = false;
-  bool _isProcessing = false;
   bool _isCameraInitialized = false;
   late DetectionService _detectionService;
   final ImagePicker _imagePicker = ImagePicker();
 
-  // Auto-scan state
+  // Unified scan state
+  ScanState _scanState = ScanState.idle;
   ScanMode _currentMode = ScanMode.barcode;
-  Timer? _modeSwwitchTimer;
-  Timer? _autoScanDebounceTimer;
-  String? _lastScannedBarcode;
+  String? _errorMessage;
+  
+  // Scanning control
+  Timer? _modeSwitchTimer;
+  Timer? _scanDebounceTimer;
+  String? _lastScannedValue;
   DateTime? _lastScanTime;
-  bool _isAutoScanning = false;
+  bool _isStreamActive = false;
 
   // AI suggestions
   List<String> _aiSuggestions = [];
@@ -89,10 +102,11 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stopScanning();
     _cameraController?.dispose();
     _detectionService.dispose();
-    _modeSwwitchTimer?.cancel();
-    _autoScanDebounceTimer?.cancel();
+    _modeSwitchTimer?.cancel();
+    _scanDebounceTimer?.cancel();
     _scanLineController.dispose();
     _successController.dispose();
     super.dispose();
@@ -159,14 +173,19 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
   void _startContinuousScanning() {
     if (kIsWeb || _cameraController == null) return;
 
-    _isAutoScanning = true;
+    setState(() {
+      _scanState = ScanState.scanning;
+      _isStreamActive = true;
+    });
+    
     _cameraController!.startImageStream((CameraImage image) async {
-      if (!_isAutoScanning || _isProcessing) return;
+      // Only process if we're in scanning state
+      if (_scanState != ScanState.scanning || !_isStreamActive) return;
 
-      // Throttle processing to every 500ms
+      // Throttle processing to every 400ms for better performance
       final now = DateTime.now();
       if (_lastScanTime != null &&
-          now.difference(_lastScanTime!).inMilliseconds < 500) {
+          now.difference(_lastScanTime!).inMilliseconds < 400) {
         return;
       }
       _lastScanTime = now;
@@ -176,19 +195,20 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
         final inputImage = _convertCameraImage(image);
         if (inputImage == null) return;
 
-        // Try barcode detection
-        final barcodeResult = await _detectionService.scanBarcode(inputImage);
+        // Use hybrid scan for simultaneous barcode + OCR detection
+        final result = await _detectionService.hybridScan(inputImage);
 
-        if (barcodeResult != null && barcodeResult.rawData != null) {
-          // Barcode found! Check if it's new
-          if (_lastScannedBarcode != barcodeResult.rawData) {
-            _lastScannedBarcode = barcodeResult.rawData;
-            _handleBarcodeDetected(barcodeResult);
+        if (result != null) {
+          // Check if it's a new result (avoid duplicates)
+          final resultKey = result.rawData ?? result.primaryPrediction;
+          if (_lastScannedValue != resultKey) {
+            _lastScannedValue = resultKey;
+            _handleDetectionResult(result);
           }
           return;
         }
 
-        // No barcode, try AI detection if in AI mode
+        // No result from hybrid scan, try AI image labeling if in AI mode
         if (_currentMode == ScanMode.ai) {
           final aiResult = await _detectionService.detectGrocery(inputImage);
           if (aiResult != null) {
@@ -197,8 +217,23 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
         }
       } catch (e) {
         debugPrint('Auto-scan error: $e');
+        // Check for auth errors
+        if (mounted && ErrorHandler.isAuthError(e.toString())) {
+          _stopScanning();
+          ErrorHandler.showAuthError(context, ref);
+        }
       }
     });
+  }
+  
+  /// Stops the camera image stream safely
+  Future<void> _stopScanning() async {
+    _isStreamActive = false;
+    try {
+      await _cameraController?.stopImageStream();
+    } catch (e) {
+      // Ignore - stream may already be stopped
+    }
   }
 
   InputImage? _convertCameraImage(CameraImage image) {
@@ -228,12 +263,12 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
   }
 
   void _startModeSwitchTimer() {
-    _modeSwwitchTimer?.cancel();
-    _modeSwwitchTimer = Timer(const Duration(seconds: 4), () {
+    _modeSwitchTimer?.cancel();
+    _modeSwitchTimer = Timer(const Duration(seconds: 4), () {
       if (_currentMode == ScanMode.barcode && mounted) {
         setState(() {
           _currentMode = ScanMode.ai;
-          _statusText = 'No barcode found. AI is analyzing...';
+          _statusText = 'Scanning for text... AI is analyzing';
           _showAiChips = true;
         });
       }
@@ -241,28 +276,32 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
   }
 
   void _resetScanState() {
-    _modeSwwitchTimer?.cancel();
+    _modeSwitchTimer?.cancel();
     setState(() {
+      _scanState = ScanState.idle;
       _currentMode = ScanMode.barcode;
-      _statusText = 'Point at a barcode to scan';
+      _statusText = 'Point at a barcode or product label';
       _showAiChips = false;
       _aiSuggestions = [];
-      _lastScannedBarcode = null;
+      _lastScannedValue = null;
+      _errorMessage = null;
     });
     _startModeSwitchTimer();
   }
 
-  void _handleBarcodeDetected(DetectionResult result) async {
-    if (_isProcessing) return;
+  /// Handles detection result from hybrid barcode/OCR scan
+  void _handleDetectionResult(DetectionResult result) async {
+    if (_scanState == ScanState.processing) return;
 
     setState(() {
-      _isProcessing = true;
-      _statusText = 'Barcode detected! Processing...';
+      _scanState = ScanState.processing;
+      _statusText = result.detectionType == 'barcode' 
+          ? 'Barcode detected! Processing...'
+          : 'Product found! Processing...';
     });
 
     // Stop image stream temporarily
-    _isAutoScanning = false;
-    await _cameraController?.stopImageStream();
+    await _stopScanning();
 
     // Haptic feedback
     if (!kIsWeb && (await Vibration.hasVibrator() ?? false)) {
@@ -271,16 +310,26 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
 
     // Show success modal
     if (mounted) {
-      await _showSuccessModal(result);
+      try {
+        await _showSuccessModal(result);
+        setState(() => _scanState = ScanState.success);
+      } catch (e) {
+        setState(() {
+          _scanState = ScanState.error;
+          _errorMessage = e.toString();
+        });
+        if (mounted && ErrorHandler.isAuthError(e.toString())) {
+          ErrorHandler.showAuthError(context, ref);
+          return;
+        }
+        if (mounted) {
+          ErrorHandler.showError(context, 'Failed to process item');
+        }
+      }
     }
 
-    // Reset state
-    setState(() {
-      _isProcessing = false;
-    });
+    // Reset and restart scanning
     _resetScanState();
-
-    // Restart scanning
     if (!kIsWeb) {
       _startContinuousScanning();
     }
@@ -303,10 +352,10 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
   }
 
   Future<void> _handleAiSuggestionTap(String suggestion) async {
-    if (_isProcessing) return;
+    if (_scanState == ScanState.processing) return;
 
     setState(() {
-      _isProcessing = true;
+      _scanState = ScanState.processing;
     });
 
     // Haptic feedback
@@ -321,11 +370,18 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
       alternatives: [],
     );
 
-    await _showSuccessModal(result);
+    try {
+      await _showSuccessModal(result);
+    } catch (e) {
+      if (mounted && ErrorHandler.isAuthError(e.toString())) {
+        ErrorHandler.showAuthError(context, ref);
+        return;
+      }
+      if (mounted) {
+        ErrorHandler.showError(context, 'Failed to add item');
+      }
+    }
 
-    setState(() {
-      _isProcessing = false;
-    });
     _resetScanState();
   }
 
@@ -356,7 +412,7 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
     if (image == null) return;
 
     setState(() {
-      _isProcessing = true;
+      _scanState = ScanState.processing;
       _statusText = 'Analyzing image...';
     });
 
@@ -380,14 +436,13 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
     } catch (e) {
       debugPrint('Error processing gallery image: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to process image')),
-        );
+        if (ErrorHandler.isAuthError(e.toString())) {
+          ErrorHandler.showAuthError(context, ref);
+          return;
+        }
+        ErrorHandler.showError(context, 'Failed to process image');
       }
     } finally {
-      setState(() {
-        _isProcessing = false;
-      });
       _resetScanState();
     }
   }
@@ -552,7 +607,7 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
           AnimatedViewfinder(
             mode: _currentMode,
             scanLineAnimation: _scanLineAnimation,
-            isProcessing: _isProcessing,
+            isProcessing: _scanState == ScanState.processing,
           ),
 
           // Top Controls (Pills)
@@ -606,7 +661,7 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (_isProcessing)
+                        if (_scanState == ScanState.processing)
                           const SizedBox(
                             width: 16,
                             height: 16,
@@ -642,7 +697,7 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
                   AiSuggestionChips(
                     suggestions: _aiSuggestions,
                     onSuggestionTap: _handleAiSuggestionTap,
-                    isEnabled: !_isProcessing,
+                    isEnabled: _scanState != ScanState.processing,
                   ),
                 ],
               ],
@@ -650,7 +705,7 @@ class _ScanScreenV2State extends ConsumerState<ScanScreenV2>
           ),
 
           // Processing Overlay
-          if (_isProcessing)
+          if (_scanState == ScanState.processing)
             Container(
               color: Colors.black.withOpacity(0.5),
               child: Center(

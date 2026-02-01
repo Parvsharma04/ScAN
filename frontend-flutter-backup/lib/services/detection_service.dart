@@ -150,6 +150,49 @@ class DetectionService {
     return imageResult; // Return image result even if low confidence
   }
 
+  /// Hybrid scan that runs barcode and OCR detection in parallel.
+  /// Returns barcode result if found (higher priority), otherwise falls back to OCR.
+  /// This is optimized for live camera scanning where speed matters.
+  Future<DetectionResult?> hybridScan(InputImage image) async {
+    if (kIsWeb) {
+      return DetectionResult(
+        primaryPrediction: 'Mock Product (Web)',
+        confidence: 0.9,
+        detectionType: 'barcode',
+        rawData: 'WEB_MOCK_BARCODE',
+        alternatives: [],
+      );
+    }
+
+    try {
+      // Run barcode and OCR detection in parallel for better performance
+      final results = await Future.wait([
+        scanBarcode(image),
+        recognizeText(image),
+      ], eagerError: false);
+
+      final barcodeResult = results[0];
+      final ocrResult = results[1];
+
+      // Priority 1: Barcode result (most accurate)
+      if (barcodeResult != null && barcodeResult.rawData != null && barcodeResult.rawData!.isNotEmpty) {
+        return barcodeResult;
+      }
+
+      // Priority 2: OCR result if we got a product name
+      if (ocrResult != null && ocrResult.primaryPrediction.isNotEmpty && 
+          ocrResult.primaryPrediction != 'Unknown Item') {
+        return ocrResult;
+      }
+
+      // No valid result from either method
+      return null;
+    } catch (e) {
+      print('Hybrid scan error: $e');
+      return null;
+    }
+  }
+
   // Helper: Check if label is grocery-related
   bool _isGroceryRelated(String label) {
     final groceryKeywords = [
