@@ -1,0 +1,399 @@
+import { useState, useEffect, useRef } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Alert,
+    Dimensions,
+    ActivityIndicator,
+} from 'react-native';
+import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { v4 as uuidv4 } from 'uuid';
+import * as Colors from '@/theme/colors';
+import { typography } from '@/theme/typography';
+import { spacing, radius, shadows } from '@/theme/spacing';
+import { usePantryStore } from '@/stores/pantry-store';
+import { detectionService } from '@/services/detection-service';
+import { DetectionResult } from '@/types/detection-result';
+import { GroceryItem } from '@/types/grocery-item';
+
+const { width, height } = Dimensions.get('window');
+const SCAN_BOX_SIZE = width * 0.75;
+
+type ScanState = 'idle' | 'scanning' | 'processing' | 'success' | 'error';
+
+export default function ScanScreen() {
+    const [permission, requestPermission] = useCameraPermissions();
+    const [scanState, setScanState] = useState<ScanState>('idle');
+    const [flashOn, setFlashOn] = useState(false);
+    const [detectionResult, setDetectionResult] = useState<DetectionResult | null>(null);
+    const [lastScannedCode, setLastScannedCode] = useState<string | null>(null);
+    const processingRef = useRef(false);
+
+    const { addItem } = usePantryStore();
+
+    // Handle barcode scan
+    const handleBarcodeScanned = async (result: BarcodeScanningResult) => {
+        if (processingRef.current) return;
+        if (result.data === lastScannedCode) return;
+
+        processingRef.current = true;
+        setLastScannedCode(result.data);
+        setScanState('processing');
+
+        try {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            const detection = await detectionService.identifyProductFromBarcode(result.data);
+            setDetectionResult(detection);
+            setScanState('success');
+        } catch (error) {
+            console.error('Barcode scan error:', error);
+            setScanState('error');
+            setTimeout(() => {
+                setScanState('idle');
+                processingRef.current = false;
+            }, 2000);
+        }
+    };
+
+    // Pick from gallery
+    const pickFromGallery = async () => {
+        const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: 'images',
+            allowsEditing: true,
+            quality: 0.8,
+            base64: true,
+        });
+
+        if (!result.canceled && result.assets[0].base64) {
+            setScanState('processing');
+            try {
+                const detection = await detectionService.processImage(result.assets[0].base64);
+                if (detection) {
+                    setDetectionResult(detection);
+                    setScanState('success');
+                    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                } else {
+                    Alert.alert('No Product Found', 'Could not identify a product in the image.');
+                    setScanState('idle');
+                }
+            } catch (error) {
+                Alert.alert('Error', 'Failed to process image');
+                setScanState('idle');
+            }
+        }
+    };
+
+    // Add detected item to pantry
+    const handleAddToPantry = async (quantity: number = 1) => {
+        if (!detectionResult) return;
+
+        const newItem: GroceryItem = {
+            id: uuidv4(),
+            name: detectionResult.primaryPrediction,
+            quantity,
+            unit: 'pcs',
+            freshness: 'fresh',
+            addedDate: new Date(),
+            confidence: detectionResult.confidence,
+            isUsed: false,
+        };
+
+        try {
+            await addItem(newItem, 'scan');
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Alert.alert('Added!', `${newItem.name} added to pantry`);
+            resetScan();
+        } catch (error) {
+            Alert.alert('Error', 'Failed to add item to pantry. It may have been saved locally.');
+            resetScan();
+        }
+    };
+
+    // Reset scan state
+    const resetScan = () => {
+        setScanState('idle');
+        setDetectionResult(null);
+        setLastScannedCode(null);
+        processingRef.current = false;
+    };
+
+    // Permission handling
+    if (!permission) {
+        return <View style={styles.container} />;
+    }
+
+    if (!permission.granted) {
+        return (
+            <SafeAreaView style={styles.container}>
+                <View style={styles.permissionContainer}>
+                    <Ionicons name="camera-outline" size={64} color={Colors.textSecondary} />
+                    <Text style={styles.permissionTitle}>Camera Access Needed</Text>
+                    <Text style={styles.permissionText}>
+                        ScAN needs camera access to scan barcodes and products.
+                    </Text>
+                    <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
+                        <Text style={styles.permissionButtonText}>Grant Permission</Text>
+                    </TouchableOpacity>
+                </View>
+            </SafeAreaView>
+        );
+    }
+
+    return (
+        <View style={styles.container}>
+            {/* Camera View */}
+            <CameraView
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                enableTorch={flashOn}
+                barcodeScannerSettings={{
+                    barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'qr'],
+                }}
+                onBarcodeScanned={scanState === 'idle' ? handleBarcodeScanned : undefined}
+            />
+
+            {/* Overlay */}
+            <View style={styles.overlay}>
+                {/* Top Controls */}
+                <SafeAreaView style={styles.topControls}>
+                    <Text style={styles.title}>Scan Product</Text>
+                    <Text style={styles.subtitle}>
+                        {scanState === 'idle' && 'Point camera at barcode'}
+                        {scanState === 'scanning' && 'Scanning...'}
+                        {scanState === 'processing' && 'Processing...'}
+                        {scanState === 'success' && 'Product found!'}
+                        {scanState === 'error' && 'Scan failed, try again'}
+                    </Text>
+                </SafeAreaView>
+
+                {/* Scan Box */}
+                <View style={styles.scanBoxContainer}>
+                    <View style={[styles.scanBox, scanState === 'success' && styles.scanBoxSuccess]}>
+                        {/* Corner markers */}
+                        <View style={[styles.corner, styles.cornerTL]} />
+                        <View style={[styles.corner, styles.cornerTR]} />
+                        <View style={[styles.corner, styles.cornerBL]} />
+                        <View style={[styles.corner, styles.cornerBR]} />
+
+                        {scanState === 'processing' && (
+                            <ActivityIndicator size="large" color={Colors.primary} />
+                        )}
+                    </View>
+                </View>
+
+                {/* Bottom Controls */}
+                <View style={styles.bottomControls}>
+                    {/* Detection Result */}
+                    {scanState === 'success' && detectionResult && (
+                        <View style={styles.resultContainer}>
+                            <Text style={styles.resultTitle}>{detectionResult.primaryPrediction}</Text>
+                            <Text style={styles.resultConfidence}>
+                                {Math.round(detectionResult.confidence * 100)}% confidence
+                            </Text>
+                            <View style={styles.resultActions}>
+                                <TouchableOpacity style={styles.addButton} onPress={() => handleAddToPantry(1)}>
+                                    <Ionicons name="add" size={24} color="white" />
+                                    <Text style={styles.addButtonText}>Add to Pantry</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={styles.cancelButton} onPress={resetScan}>
+                                    <Text style={styles.cancelButtonText}>Scan Again</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    )}
+
+                    {/* Control Buttons */}
+                    {scanState === 'idle' && (
+                        <View style={styles.controlButtons}>
+                            <TouchableOpacity
+                                style={styles.controlButton}
+                                onPress={() => setFlashOn(!flashOn)}
+                            >
+                                <Ionicons
+                                    name={flashOn ? 'flash' : 'flash-off'}
+                                    size={24}
+                                    color="white"
+                                />
+                            </TouchableOpacity>
+
+                            <TouchableOpacity style={styles.controlButton} onPress={pickFromGallery}>
+                                <Ionicons name="images-outline" size={24} color="white" />
+                            </TouchableOpacity>
+                        </View>
+                    )}
+                </View>
+            </View>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: 'black',
+    },
+    overlay: {
+        ...StyleSheet.absoluteFillObject,
+        justifyContent: 'space-between',
+    },
+    topControls: {
+        paddingHorizontal: spacing.lg,
+        paddingTop: spacing.lg,
+        alignItems: 'center',
+    },
+    title: {
+        ...typography.h2,
+        color: 'white',
+        textShadowColor: 'rgba(0,0,0,0.5)',
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 4,
+    },
+    subtitle: {
+        ...typography.bodyMedium,
+        color: 'rgba(255,255,255,0.8)',
+        marginTop: spacing.xs,
+    },
+    scanBoxContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    scanBox: {
+        width: SCAN_BOX_SIZE,
+        height: SCAN_BOX_SIZE,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    scanBoxSuccess: {
+        borderColor: Colors.success,
+    },
+    corner: {
+        position: 'absolute',
+        width: 40,
+        height: 40,
+        borderColor: Colors.primary,
+        borderWidth: 4,
+    },
+    cornerTL: {
+        top: 0,
+        left: 0,
+        borderRightWidth: 0,
+        borderBottomWidth: 0,
+        borderTopLeftRadius: 12,
+    },
+    cornerTR: {
+        top: 0,
+        right: 0,
+        borderLeftWidth: 0,
+        borderBottomWidth: 0,
+        borderTopRightRadius: 12,
+    },
+    cornerBL: {
+        bottom: 0,
+        left: 0,
+        borderRightWidth: 0,
+        borderTopWidth: 0,
+        borderBottomLeftRadius: 12,
+    },
+    cornerBR: {
+        bottom: 0,
+        right: 0,
+        borderLeftWidth: 0,
+        borderTopWidth: 0,
+        borderBottomRightRadius: 12,
+    },
+    bottomControls: {
+        paddingHorizontal: spacing.lg,
+        paddingBottom: spacing.xxl,
+    },
+    controlButtons: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        gap: spacing.xl,
+    },
+    controlButton: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    resultContainer: {
+        backgroundColor: Colors.surface,
+        borderRadius: radius.xl,
+        padding: spacing.lg,
+        alignItems: 'center',
+    },
+    resultTitle: {
+        ...typography.h3,
+        textAlign: 'center',
+        marginBottom: spacing.xs,
+    },
+    resultConfidence: {
+        ...typography.bodySmall,
+        color: Colors.textSecondary,
+        marginBottom: spacing.lg,
+    },
+    resultActions: {
+        width: '100%',
+        gap: spacing.sm,
+    },
+    addButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: Colors.primary,
+        borderRadius: radius.md,
+        height: 52,
+        gap: spacing.sm,
+    },
+    addButtonText: {
+        ...typography.labelLarge,
+        color: 'white',
+    },
+    cancelButton: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: 44,
+    },
+    cancelButtonText: {
+        ...typography.labelMedium,
+        color: Colors.textSecondary,
+    },
+    permissionContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: spacing.xl,
+        backgroundColor: Colors.background,
+    },
+    permissionTitle: {
+        ...typography.h3,
+        marginTop: spacing.lg,
+        marginBottom: spacing.sm,
+    },
+    permissionText: {
+        ...typography.bodyMedium,
+        color: Colors.textSecondary,
+        textAlign: 'center',
+        marginBottom: spacing.lg,
+    },
+    permissionButton: {
+        backgroundColor: Colors.primary,
+        borderRadius: radius.md,
+        paddingHorizontal: spacing.xl,
+        height: 48,
+        justifyContent: 'center',
+    },
+    permissionButtonText: {
+        ...typography.labelLarge,
+        color: 'white',
+    },
+});
