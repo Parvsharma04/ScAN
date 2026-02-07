@@ -15,8 +15,18 @@ async function bootstrap() {
     }),
   );
 
-  // Enable CORS
-  app.enableCors();
+  // Enable CORS with specific options
+  app.enableCors({
+    origin: [
+      'http://localhost:8081', // Expo Web
+      'http://localhost:19006', // Expo Web (alternative)
+      'http://localhost:3000', // React default
+      'http://192.168.1.61:8081', // Expo Web on LAN
+    ],
+    credentials: true,
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    allowedHeaders: 'Content-Type, Accept, Authorization',
+  });
 
   // Get config service
   const configService = app.get(AppConfigService);

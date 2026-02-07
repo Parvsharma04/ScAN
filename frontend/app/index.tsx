@@ -7,9 +7,11 @@ import { typography } from '@/theme/typography';
 
 export default function Index() {
     const { isAuthenticated, isLoading, isInitialized } = useAuthStore();
+    console.log('[Index] Auth State:', { isAuthenticated, isLoading, isInitialized });
 
     // Show splash screen while checking auth
     if (isLoading || !isInitialized) {
+        console.log('[Index] Showing splash screen');
         return (
             <View style={styles.container}>
                 <View style={styles.content}>
@@ -23,9 +25,11 @@ export default function Index() {
 
     // Redirect based on auth state
     if (isAuthenticated) {
+        console.log('[Index] Redirecting to tabs');
         return <Redirect href="/(tabs)/scan" />;
     }
 
+    console.log('[Index] Redirecting to login');
     return <Redirect href="/login" />;
 }
 

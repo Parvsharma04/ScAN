@@ -21,7 +21,7 @@ export class LoginDto {
 }
 
 export class AuthResponseDto {
-  access_token: string;
+  token: string;
   user: {
     id: string;
     email: string;

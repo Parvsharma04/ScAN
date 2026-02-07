@@ -19,9 +19,9 @@ import { typography } from '@/theme/typography';
 import { spacing, radius } from '@/theme/spacing';
 
 export default function LoginScreen() {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
+    const [email, setEmail] = useState<string>('');
+    const [password, setPassword] = useState<string>('');
+    const [showPassword, setShowPassword] = useState<boolean>(false);
 
     const { login, isLoading, error, clearError } = useAuthStore();
 

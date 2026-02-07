@@ -13,7 +13,7 @@ export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
-  ) {}
+  ) { }
 
   async register(dto: RegisterDto) {
     // Check if user already exists
@@ -38,13 +38,13 @@ export class AuthService {
     });
 
     // Generate JWT
-    const access_token = this.jwtService.sign({
+    const token = this.jwtService.sign({
       sub: user.id,
       email: user.email,
     });
 
     return {
-      access_token,
+      token,
       user: {
         id: user.id,
         email: user.email,
@@ -68,13 +68,13 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const access_token = this.jwtService.sign({
+    const token = this.jwtService.sign({
       sub: user.id,
       email: user.email,
     });
 
     return {
-      access_token,
+      token,
       user: {
         id: user.id,
         email: user.email,
