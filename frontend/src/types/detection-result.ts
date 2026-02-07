@@ -3,12 +3,23 @@ export interface Alternative {
     confidence: number;
 }
 
+export interface ProductInfo {
+    name: string;
+    brand?: string;
+    category?: string;
+    imageUrl?: string;
+    quantity?: string;
+    barcode?: string;
+    source: string;
+}
+
 export interface DetectionResult {
     primaryPrediction: string;
     confidence: number;
     alternatives: Alternative[];
     detectionType?: 'barcode' | 'text' | 'image';
     rawData?: string;
+    product?: ProductInfo;
 }
 
 // Confidence level helpers

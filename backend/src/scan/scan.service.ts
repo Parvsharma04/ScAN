@@ -12,7 +12,7 @@ export class ScanService {
     private imageService: ImageService,
     private normalizer: IngredientNormalizerService,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   /**
    * Process barcode scan
@@ -25,6 +25,14 @@ export class ScanService {
       unit: string;
       confidence: number;
     } | null;
+    product?: {
+      name: string;
+      brand?: string;
+      category?: string;
+      imageUrl?: string;
+      quantity?: string;
+      source: string;
+    };
     raw_detection?: Record<string, any>;
     error?: string;
   }> {
@@ -66,6 +74,7 @@ export class ScanService {
       return {
         success: true,
         ingredient: result.ingredient,
+        product: result.product,
         raw_detection: result.raw_detection,
       };
     } else {
@@ -192,6 +201,10 @@ export class ScanService {
           ...(dto.expiryDate && {
             expiryDate: new Date(dto.expiryDate),
           }),
+          // Update product metadata if provided
+          ...(dto.barcode && { barcode: dto.barcode }),
+          ...(dto.brand && { brand: dto.brand }),
+          ...(dto.imageUrl && { imageUrl: dto.imageUrl }),
         },
       });
     } else {
@@ -205,6 +218,9 @@ export class ScanService {
           expiryDate: dto.expiryDate ? new Date(dto.expiryDate) : null,
           source: dto.source,
           confidence: dto.confidence || 0.8,
+          barcode: dto.barcode,
+          brand: dto.brand,
+          imageUrl: dto.imageUrl,
         },
       });
     }
@@ -229,6 +245,9 @@ export class ScanService {
         unit: pantryItem.unit,
         expiryDate: pantryItem.expiryDate,
         source: pantryItem.source,
+        barcode: pantryItem.barcode,
+        brand: pantryItem.brand,
+        imageUrl: pantryItem.imageUrl,
       },
     };
   }
@@ -247,6 +266,9 @@ export class ScanService {
         unit: true,
         expiryDate: true,
         source: true,
+        barcode: true,
+        brand: true,
+        imageUrl: true,
         createdAt: true,
         updatedAt: true,
       },

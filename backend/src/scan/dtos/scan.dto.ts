@@ -26,6 +26,14 @@ export class ScanResponseDto {
     unit: string;
     confidence: number; // 0-1 score
   } | null;
+  product?: {
+    name: string;
+    brand?: string;
+    category?: string;
+    imageUrl?: string;
+    quantity?: string;
+    source: string;
+  };
   raw_detection?: Record<string, any>;
   error?: string;
 }
@@ -53,4 +61,17 @@ export class AddToPantryDto {
   @Min(0)
   @Max(1)
   confidence?: number;
+
+  @IsOptional()
+  @IsString()
+  barcode?: string;
+
+  @IsOptional()
+  @IsString()
+  brand?: string;
+
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
 }
+

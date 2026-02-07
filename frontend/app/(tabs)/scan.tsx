@@ -96,10 +96,13 @@ export default function ScanScreen() {
         const newItem: GroceryItem = {
             id: uuidv4(),
             name: detectionResult.primaryPrediction,
+            category: detectionResult.product?.category,
             quantity,
             unit: 'pcs',
             freshness: 'fresh',
             addedDate: new Date(),
+            imageUrl: detectionResult.product?.imageUrl,
+            barcode: detectionResult.product?.barcode,
             confidence: detectionResult.confidence,
             isUsed: false,
         };
@@ -193,6 +196,9 @@ export default function ScanScreen() {
                     {scanState === 'success' && detectionResult && (
                         <View style={styles.resultContainer}>
                             <Text style={styles.resultTitle}>{detectionResult.primaryPrediction}</Text>
+                            {detectionResult.product?.brand && (
+                                <Text style={styles.resultBrand}>{detectionResult.product.brand}</Text>
+                            )}
                             <Text style={styles.resultConfidence}>
                                 {Math.round(detectionResult.confidence * 100)}% confidence
                             </Text>
@@ -333,6 +339,12 @@ const styles = StyleSheet.create({
     },
     resultTitle: {
         ...typography.h3,
+        textAlign: 'center',
+        marginBottom: spacing.xs,
+    },
+    resultBrand: {
+        ...typography.bodyMedium,
+        color: Colors.textSecondary,
         textAlign: 'center',
         marginBottom: spacing.xs,
     },

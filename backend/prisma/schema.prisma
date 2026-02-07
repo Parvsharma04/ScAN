@@ -52,6 +52,9 @@ model PantryItem {
   id             String    @id @default(cuid())
   userId         String
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  barcode        String?   // Product barcode if scanned
+  brand          String?   // Brand name
+  imageUrl       String?   // Product image URL
   ingredientName String // normalized ingredient name (e.g., "butter", "milk")
   quantity       Float
   unit           String // "pcs", "g", "ml", "tsp", "tbsp"

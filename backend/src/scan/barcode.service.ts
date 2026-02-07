@@ -13,6 +13,8 @@ interface OpenFoodFactsProduct {
   categories?: string;
   brands?: string;
   quantity?: string;
+  image_url?: string;
+  image_front_url?: string;
   product?: OpenFoodFactsProduct;
 }
 
@@ -25,6 +27,8 @@ interface OpenFoodFactsResponse {
   categories?: string;
   brands?: string;
   quantity?: string;
+  image_url?: string;
+  image_front_url?: string;
 }
 
 @Injectable()
@@ -47,6 +51,14 @@ export class BarcodeService {
       quantity: number;
       unit: string;
       confidence: number;
+    };
+    product?: {
+      name: string;
+      brand?: string;
+      category?: string;
+      imageUrl?: string;
+      quantity?: string;
+      source: string;
     };
     raw_detection?: Record<string, unknown>;
     error?: string;
@@ -86,6 +98,14 @@ export class BarcodeService {
             quantity: quantityFromCache,
             unit: unitFromCache,
             confidence: 0.95, // Higher confidence for cached results
+          },
+          product: {
+            name: cachedProduct.productName,
+            brand: cachedProduct.brand || undefined,
+            category: cachedProduct.category || undefined,
+            imageUrl: cachedProduct.imageUrl || undefined,
+            quantity: cachedProduct.quantity || undefined,
+            source: 'cache',
           },
           raw_detection: {
             code: barcode,
@@ -175,14 +195,14 @@ export class BarcodeService {
         };
       }
 
-      // 3. Cache the result for future lookups
+      // 3. Cache the result for future lookups (store entire API response)
       await this.productCacheService.cacheProduct({
         barcode,
         productName: cleanedProductName,
         brand: productData.brands,
         category: productData.categories,
         quantity: productData.quantity,
-        rawData: productData as unknown as Prisma.InputJsonValue,
+        rawData: apiResponse as unknown as Prisma.InputJsonValue, // Store entire API response
         source: 'openfoodfacts',
       });
 
@@ -194,12 +214,21 @@ export class BarcodeService {
           unit: unitFromProduct,
           confidence: 0.9, // High confidence for barcode matches
         },
+        product: {
+          name: cleanedProductName,
+          brand: productData.brands || undefined,
+          category: productData.categories || undefined,
+          imageUrl: productData.image_url || productData.image_front_url || undefined,
+          quantity: productData.quantity || undefined,
+          source: 'openfoodfacts',
+        },
         raw_detection: {
           code: productData.code,
           product_name: productData.product_name,
           categories: productData.categories,
           brands: productData.brands,
           quantity: productData.quantity,
+          image_url: productData.image_url,
           source: 'openfoodfacts',
         },
       };

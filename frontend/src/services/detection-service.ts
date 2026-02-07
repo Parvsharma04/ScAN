@@ -125,12 +125,30 @@ export class DetectionService {
     async identifyProductFromBarcode(barcode: string): Promise<DetectionResult> {
         try {
             const result = await apiService.scanBarcode(barcode);
+            const product = result.product as {
+                name: string;
+                brand?: string;
+                category?: string;
+                imageUrl?: string;
+                quantity?: string;
+                source: string;
+            } | undefined;
+
             return {
-                primaryPrediction: (result.productName as string) || 'Unknown Product',
+                primaryPrediction: (result.productName as string) || product?.name || 'Unknown Product',
                 confidence: (result.confidence as number) || 0.9,
                 alternatives: [],
                 detectionType: 'barcode',
                 rawData: barcode,
+                product: product ? {
+                    name: product.name,
+                    brand: product.brand,
+                    category: product.category,
+                    imageUrl: product.imageUrl,
+                    quantity: product.quantity,
+                    barcode: barcode,
+                    source: product.source,
+                } : undefined,
             };
         } catch {
             // Fallback for unknown barcodes

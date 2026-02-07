@@ -160,16 +160,19 @@ class ApiService {
         expiryDate?: string | null;
         source: 'scan' | 'manual';
         confidence?: number;
+        barcode?: string;
+        brand?: string;
+        imageUrl?: string;
     }): Promise<Record<string, unknown>> {
-        return this.request('/pantry', {
+        return this.request('/scan/pantry/add', {
             method: 'POST',
             body: params,
         });
     }
 
     async getPantry(): Promise<GroceryItem[]> {
-        const result = await this.request<{ items: Record<string, unknown>[] }>('/pantry');
-        return result.items.map(groceryItemFromJson);
+        const items = await this.request<Record<string, unknown>[]>('/scan/pantry');
+        return items.map(groceryItemFromJson);
     }
 
     async updatePantryItem(params: {
@@ -177,7 +180,7 @@ class ApiService {
         quantityChange: number;
         action: 'consume' | 'adjust' | 'expire';
     }): Promise<Record<string, unknown>> {
-        return this.request(`/pantry/${params.itemId}`, {
+        return this.request(`/scan/pantry/${params.itemId}`, {
             method: 'PATCH',
             body: {
                 quantityChange: params.quantityChange,
@@ -187,7 +190,7 @@ class ApiService {
     }
 
     async removePantryItem(itemId: string): Promise<void> {
-        await this.request(`/pantry/${itemId}`, { method: 'DELETE' });
+        await this.request(`/scan/pantry/${itemId}`, { method: 'DELETE' });
     }
 
     // ==================== RECIPES ====================

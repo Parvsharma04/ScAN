@@ -74,6 +74,9 @@ export const usePantryStore = create<PantryState & PantryActions>((set, get) => 
                 expiryDate: null,
                 source,
                 confidence: item.confidence ?? 0.8,
+                barcode: item.barcode,
+                brand: undefined, // Brand comes from API response in scan flow
+                imageUrl: item.imageUrl,
             });
             // Sync to get server-created item
             await get().syncWithBackend();
