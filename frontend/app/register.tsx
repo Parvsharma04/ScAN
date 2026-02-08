@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
     View,
     Text,
@@ -14,9 +14,11 @@ import {
 import { Link, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@/stores/auth-store';
-import * as Colors from '@/theme/colors';
+import { useThemeStore } from '@/stores/theme-store';
 import { typography } from '@/theme/typography';
 import { spacing, radius } from '@/theme/spacing';
+import { ThemeColors } from '@/theme/types';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function RegisterScreen() {
     const [name, setName] = useState('');
@@ -26,6 +28,9 @@ export default function RegisterScreen() {
     const [showPassword, setShowPassword] = useState(false);
 
     const { register, isLoading, error, clearError } = useAuthStore();
+    const { colors } = useThemeStore();
+
+    const styles = useMemo(() => createStyles(colors), [colors]);
 
     const handleRegister = async () => {
         if (!name.trim() || !email.trim() || !password.trim()) {
@@ -52,136 +57,143 @@ export default function RegisterScreen() {
     };
 
     return (
-        <View style={styles.gradient}>
-            <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={styles.container}
+        <View style={styles.container}>
+            <LinearGradient
+                colors={colors.primaryGradient}
+                style={styles.gradient}
             >
-                <ScrollView
-                    contentContainerStyle={styles.scrollContent}
-                    keyboardShouldPersistTaps="handled"
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    style={styles.keyboardView}
                 >
-                    {/* Header */}
-                    <View style={styles.header}>
-                        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                            <Ionicons name="arrow-back" size={24} color="white" />
-                        </TouchableOpacity>
-                        <Text style={styles.headerTitle}>Create Account</Text>
-                    </View>
+                    <ScrollView
+                        contentContainerStyle={styles.scrollContent}
+                        keyboardShouldPersistTaps="handled"
+                    >
+                        {/* Header */}
+                        <View style={styles.header}>
+                            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                                <Ionicons name="arrow-back" size={24} color="white" />
+                            </TouchableOpacity>
+                            <Text style={styles.headerTitle}>Create Account</Text>
+                        </View>
 
-                    {/* Form Card */}
-                    <View style={styles.card}>
-                        <Text style={styles.title}>Join ScAN</Text>
-                        <Text style={styles.subtitle}>Create your account to get started</Text>
+                        {/* Form Card */}
+                        <View style={styles.card}>
+                            <Text style={styles.title}>Join ScAN</Text>
+                            <Text style={styles.subtitle}>Create your account to get started</Text>
 
-                        {error && (
-                            <View style={styles.errorContainer}>
-                                <Text style={styles.errorText}>{error}</Text>
-                                <TouchableOpacity onPress={clearError}>
-                                    <Ionicons name="close" size={20} color={Colors.error} />
+                            {error && (
+                                <View style={styles.errorContainer}>
+                                    <Text style={styles.errorText}>{error}</Text>
+                                    <TouchableOpacity onPress={clearError}>
+                                        <Ionicons name="close" size={20} color={colors.error} />
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+
+                            {/* Name Input */}
+                            <View style={styles.inputContainer}>
+                                <Ionicons name="person-outline" size={20} color={colors.textTertiary} />
+                                <TextInput
+                                    style={styles.input}
+                                    placeholder="Full Name"
+                                    placeholderTextColor={colors.textTertiary}
+                                    value={name}
+                                    onChangeText={setName}
+                                    autoCapitalize="words"
+                                    autoComplete="name"
+                                />
+                            </View>
+
+                            {/* Email Input */}
+                            <View style={styles.inputContainer}>
+                                <Ionicons name="mail-outline" size={20} color={colors.textTertiary} />
+                                <TextInput
+                                    style={styles.input}
+                                    placeholder="Email"
+                                    placeholderTextColor={colors.textTertiary}
+                                    value={email}
+                                    onChangeText={setEmail}
+                                    keyboardType="email-address"
+                                    autoCapitalize="none"
+                                    autoComplete="email"
+                                />
+                            </View>
+
+                            {/* Password Input */}
+                            <View style={styles.inputContainer}>
+                                <Ionicons name="lock-closed-outline" size={20} color={colors.textTertiary} />
+                                <TextInput
+                                    style={styles.input}
+                                    placeholder="Password"
+                                    placeholderTextColor={colors.textTertiary}
+                                    value={password}
+                                    onChangeText={setPassword}
+                                    secureTextEntry={!showPassword}
+                                    autoCapitalize="none"
+                                />
+                                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                                    <Ionicons
+                                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                                        size={20}
+                                        color={colors.textTertiary}
+                                    />
                                 </TouchableOpacity>
                             </View>
-                        )}
 
-                        {/* Name Input */}
-                        <View style={styles.inputContainer}>
-                            <Ionicons name="person-outline" size={20} color={Colors.textTertiary} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Full Name"
-                                placeholderTextColor={Colors.textTertiary}
-                                value={name}
-                                onChangeText={setName}
-                                autoCapitalize="words"
-                                autoComplete="name"
-                            />
-                        </View>
-
-                        {/* Email Input */}
-                        <View style={styles.inputContainer}>
-                            <Ionicons name="mail-outline" size={20} color={Colors.textTertiary} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Email"
-                                placeholderTextColor={Colors.textTertiary}
-                                value={email}
-                                onChangeText={setEmail}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                                autoComplete="email"
-                            />
-                        </View>
-
-                        {/* Password Input */}
-                        <View style={styles.inputContainer}>
-                            <Ionicons name="lock-closed-outline" size={20} color={Colors.textTertiary} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Password"
-                                placeholderTextColor={Colors.textTertiary}
-                                value={password}
-                                onChangeText={setPassword}
-                                secureTextEntry={!showPassword}
-                                autoCapitalize="none"
-                            />
-                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                                <Ionicons
-                                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                                    size={20}
-                                    color={Colors.textTertiary}
+                            {/* Confirm Password Input */}
+                            <View style={styles.inputContainer}>
+                                <Ionicons name="lock-closed-outline" size={20} color={colors.textTertiary} />
+                                <TextInput
+                                    style={styles.input}
+                                    placeholder="Confirm Password"
+                                    placeholderTextColor={colors.textTertiary}
+                                    value={confirmPassword}
+                                    onChangeText={setConfirmPassword}
+                                    secureTextEntry={!showPassword}
+                                    autoCapitalize="none"
                                 />
+                            </View>
+
+                            {/* Register Button */}
+                            <TouchableOpacity
+                                style={[styles.button, isLoading && styles.buttonDisabled]}
+                                onPress={handleRegister}
+                                disabled={isLoading}
+                            >
+                                {isLoading ? (
+                                    <ActivityIndicator color="white" />
+                                ) : (
+                                    <Text style={styles.buttonText}>Create Account</Text>
+                                )}
                             </TouchableOpacity>
-                        </View>
 
-                        {/* Confirm Password Input */}
-                        <View style={styles.inputContainer}>
-                            <Ionicons name="lock-closed-outline" size={20} color={Colors.textTertiary} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Confirm Password"
-                                placeholderTextColor={Colors.textTertiary}
-                                value={confirmPassword}
-                                onChangeText={setConfirmPassword}
-                                secureTextEntry={!showPassword}
-                                autoCapitalize="none"
-                            />
+                            {/* Login Link */}
+                            <View style={styles.loginContainer}>
+                                <Text style={styles.loginText}>Already have an account? </Text>
+                                <Link href="/login" asChild>
+                                    <TouchableOpacity>
+                                        <Text style={styles.loginLink}>Sign In</Text>
+                                    </TouchableOpacity>
+                                </Link>
+                            </View>
                         </View>
-
-                        {/* Register Button */}
-                        <TouchableOpacity
-                            style={[styles.button, isLoading && styles.buttonDisabled]}
-                            onPress={handleRegister}
-                            disabled={isLoading}
-                        >
-                            {isLoading ? (
-                                <ActivityIndicator color="white" />
-                            ) : (
-                                <Text style={styles.buttonText}>Create Account</Text>
-                            )}
-                        </TouchableOpacity>
-
-                        {/* Login Link */}
-                        <View style={styles.loginContainer}>
-                            <Text style={styles.loginText}>Already have an account? </Text>
-                            <Link href="/login" asChild>
-                                <TouchableOpacity>
-                                    <Text style={styles.loginLink}>Sign In</Text>
-                                </TouchableOpacity>
-                            </Link>
-                        </View>
-                    </View>
-                </ScrollView>
-            </KeyboardAvoidingView>
+                    </ScrollView>
+                </KeyboardAvoidingView>
+            </LinearGradient>
         </View>
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+    container: {
+        flex: 1,
+    },
     gradient: {
         flex: 1,
-        backgroundColor: Colors.primary,
     },
-    container: {
+    keyboardView: {
         flex: 1,
     },
     scrollContent: {
@@ -203,7 +215,7 @@ const styles = StyleSheet.create({
         color: 'white',
     },
     card: {
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: radius.xl,
         padding: spacing.xl,
         shadowColor: '#000',
@@ -216,10 +228,11 @@ const styles = StyleSheet.create({
         ...typography.h2,
         textAlign: 'center',
         marginBottom: spacing.xs,
+        color: colors.textPrimary,
     },
     subtitle: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         textAlign: 'center',
         marginBottom: spacing.lg,
     },
@@ -227,34 +240,36 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        backgroundColor: `${Colors.error}15`,
+        backgroundColor: `${colors.error}15`,
         padding: spacing.md,
         borderRadius: radius.md,
         marginBottom: spacing.md,
     },
     errorText: {
         ...typography.bodySmall,
-        color: Colors.error,
+        color: colors.error,
         flex: 1,
         marginRight: spacing.sm,
     },
     inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.cardBackground,
+        backgroundColor: colors.cardBackground,
         borderRadius: radius.md,
         paddingHorizontal: spacing.md,
         marginBottom: spacing.md,
         height: 52,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
     },
     input: {
         flex: 1,
         ...typography.bodyMedium,
         marginLeft: spacing.sm,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
     },
     button: {
-        backgroundColor: Colors.primary,
+        backgroundColor: colors.primary,
         borderRadius: radius.md,
         height: 52,
         justifyContent: 'center',
@@ -266,7 +281,7 @@ const styles = StyleSheet.create({
     },
     buttonText: {
         ...typography.labelLarge,
-        color: 'white',
+        color: colors.textInverse,
     },
     loginContainer: {
         flexDirection: 'row',
@@ -275,10 +290,10 @@ const styles = StyleSheet.create({
     },
     loginText: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
     },
     loginLink: {
         ...typography.labelLarge,
-        color: Colors.primary,
+        color: colors.primary,
     },
 });

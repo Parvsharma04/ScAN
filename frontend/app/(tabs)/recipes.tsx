@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -15,11 +15,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import * as Colors from '@/theme/colors';
+import { useThemeStore } from '@/stores/theme-store';
 import { typography } from '@/theme/typography';
 import { spacing, radius, shadows } from '@/theme/spacing';
 import { useRecipeStore } from '@/stores/recipe-store';
 import { usePantryStore } from '@/stores/pantry-store';
+import { ThemeColors } from '@/theme/types';
 import {
     Recipe,
     MealType,
@@ -51,6 +52,8 @@ export default function RecipesScreen() {
         getRecipesByMealType,
     } = useRecipeStore();
     const { items: pantryItems } = usePantryStore();
+    const { colors } = useThemeStore();
+    const styles = useMemo(() => createStyles(colors), [colors]);
 
     const pantryNames = pantryItems.map((i) => i.name);
     const filteredRecipes = getRecipesByMealType(activeTab, pantryNames);
@@ -65,9 +68,9 @@ export default function RecipesScreen() {
     }, [generateRecipes]);
 
     const getAvailabilityColor = (percentage: number) => {
-        if (percentage >= 80) return Colors.success;
-        if (percentage >= 50) return Colors.warning;
-        return Colors.error;
+        if (percentage >= 80) return colors.success;
+        if (percentage >= 50) return colors.warning;
+        return colors.error;
     };
 
     const getMealTypeLabel = (mealType: MealType): string => {
@@ -93,7 +96,7 @@ export default function RecipesScreen() {
                             <Ionicons
                                 name={tab.icon as any}
                                 size={16}
-                                color={isActive ? Colors.surface : Colors.textSecondary}
+                                color={isActive ? colors.surface : colors.textSecondary}
                             />
                             <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                                 {tab.label}
@@ -188,7 +191,7 @@ export default function RecipesScreen() {
                             style={styles.closeButton}
                             onPress={() => setSelectedRecipe(null)}
                         >
-                            <Ionicons name="close" size={24} color={Colors.textPrimary} />
+                            <Ionicons name="close" size={24} color={colors.textPrimary} />
                         </TouchableOpacity>
                         <Text style={styles.modalHeaderTitle}>Recipe</Text>
                         <View style={{ width: 40 }} />
@@ -218,17 +221,17 @@ export default function RecipesScreen() {
                             {/* Stats Row */}
                             <View style={styles.statsRow}>
                                 <View style={styles.statItem}>
-                                    <Ionicons name="time-outline" size={20} color={Colors.primary} />
+                                    <Ionicons name="time-outline" size={20} color={colors.primary} />
                                     <Text style={styles.statValue}>{getTotalTime(selectedRecipe)} min</Text>
                                     <Text style={styles.statLabel}>Total</Text>
                                 </View>
                                 <View style={styles.statItem}>
-                                    <Ionicons name="people-outline" size={20} color={Colors.primary} />
+                                    <Ionicons name="people-outline" size={20} color={colors.primary} />
                                     <Text style={styles.statValue}>{selectedRecipe.servings}</Text>
                                     <Text style={styles.statLabel}>Servings</Text>
                                 </View>
                                 <View style={styles.statItem}>
-                                    <Ionicons name="speedometer-outline" size={20} color={Colors.primary} />
+                                    <Ionicons name="speedometer-outline" size={20} color={colors.primary} />
                                     <Text style={styles.statValue}>{selectedRecipe.difficulty}</Text>
                                     <Text style={styles.statLabel}>Level</Text>
                                 </View>
@@ -255,7 +258,7 @@ export default function RecipesScreen() {
                             {available.length > 0 && (
                                 <View style={styles.ingredientGroup}>
                                     <View style={styles.ingredientGroupHeader}>
-                                        <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+                                        <Ionicons name="checkmark-circle" size={16} color={colors.success} />
                                         <Text style={styles.ingredientGroupTitle}>You Have ({available.length})</Text>
                                     </View>
                                     {available.map((ing, idx) => (
@@ -271,20 +274,20 @@ export default function RecipesScreen() {
                             {missing.length > 0 && (
                                 <View style={[styles.ingredientGroup, styles.ingredientGroupMissing]}>
                                     <View style={styles.ingredientGroupHeader}>
-                                        <Ionicons name="cart-outline" size={16} color={Colors.error} />
-                                        <Text style={[styles.ingredientGroupTitle, { color: Colors.error }]}>
+                                        <Ionicons name="cart-outline" size={16} color={colors.error} />
+                                        <Text style={[styles.ingredientGroupTitle, { color: colors.error }]}>
                                             Need to Get ({missing.length})
                                         </Text>
                                     </View>
                                     {missing.map((ing, idx) => (
                                         <View key={idx} style={styles.ingredientItem}>
-                                            <Text style={[styles.ingredientText, { color: Colors.textSecondary }]}>
+                                            <Text style={[styles.ingredientText, { color: colors.textSecondary }]}>
                                                 • {getIngredientDisplayText(ing)}
                                             </Text>
                                         </View>
                                     ))}
                                     <View style={styles.tipCard}>
-                                        <Ionicons name="bulb-outline" size={18} color={Colors.warning} />
+                                        <Ionicons name="bulb-outline" size={18} color={colors.warning} />
                                         <Text style={styles.tipText}>
                                             If you had {missing.slice(0, 2).map((m) => m.name).join(' & ')}
                                             {missing.length > 2 ? ` (+${missing.length - 2} more)` : ''}, you could make this!
@@ -313,7 +316,7 @@ export default function RecipesScreen() {
     const renderEmptyState = () => (
         <View style={styles.emptyContainer}>
             <View style={styles.emptyIconBg}>
-                <Ionicons name="restaurant-outline" size={48} color={Colors.primary} />
+                <Ionicons name="restaurant-outline" size={48} color={colors.primary} />
             </View>
             <Text style={styles.emptyTitle}>No Recipes Found</Text>
             <Text style={styles.emptySubtitle}>
@@ -339,7 +342,7 @@ export default function RecipesScreen() {
 
             {isLoading ? (
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color={Colors.primary} />
+                    <ActivityIndicator size="large" color={colors.primary} />
                     <Text style={styles.loadingText}>Finding recipes...</Text>
                 </View>
             ) : (
@@ -355,7 +358,7 @@ export default function RecipesScreen() {
                         <RefreshControl
                             refreshing={isLoading}
                             onRefresh={handleRefresh}
-                            tintColor={Colors.primary}
+                            tintColor={colors.primary}
                         />
                     }
                 />
@@ -366,10 +369,10 @@ export default function RecipesScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
     },
     header: {
         paddingHorizontal: spacing.lg,
@@ -378,11 +381,11 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         ...typography.h2,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
     },
     headerSubtitle: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginTop: 2,
     },
 
@@ -402,21 +405,21 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: 20,
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderWidth: 1,
-        borderColor: Colors.border,
+        borderColor: colors.border,
         marginRight: spacing.sm,
     },
     tabActive: {
-        backgroundColor: Colors.primary,
-        borderColor: Colors.primary,
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
     },
     tabText: {
         ...typography.labelMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
     },
     tabTextActive: {
-        color: Colors.surface,
+        color: colors.surface,
     },
 
     // List
@@ -428,7 +431,7 @@ const styles = StyleSheet.create({
     // Recipe Card
     recipeCard: {
         width: CARD_WIDTH,
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: radius.lg,
         marginBottom: spacing.md,
         overflow: 'hidden',
@@ -441,7 +444,7 @@ const styles = StyleSheet.create({
     recipeImage: {
         width: '100%',
         height: '100%',
-        backgroundColor: Colors.cardBackground,
+        backgroundColor: colors.cardBackground,
     },
     imageOverlay: {
         position: 'absolute',
@@ -471,7 +474,7 @@ const styles = StyleSheet.create({
         padding: spacing.sm,
     },
     mealTypeBadge: {
-        backgroundColor: Colors.primaryLight,
+        backgroundColor: `${colors.primary}20`, // Light version of primary
         paddingHorizontal: 4,
         paddingVertical: 0,
         borderRadius: 4,
@@ -481,13 +484,13 @@ const styles = StyleSheet.create({
     mealTypeBadgeText: {
         fontSize: 8,
         fontWeight: '600',
-        color: Colors.primaryDark,
+        color: colors.primary,
         textTransform: 'uppercase',
         lineHeight: 12,
     },
     recipeName: {
         ...typography.labelMedium,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
         marginBottom: 8,
         lineHeight: 18,
     },
@@ -502,7 +505,7 @@ const styles = StyleSheet.create({
     availabilityBarContainer: {
         flex: 1,
         height: 4,
-        backgroundColor: Colors.cardBackground,
+        backgroundColor: colors.cardBackground,
         borderRadius: 2,
         overflow: 'hidden',
     },
@@ -516,7 +519,7 @@ const styles = StyleSheet.create({
     },
     missingText: {
         fontSize: 10,
-        color: Colors.textTertiary,
+        color: colors.textTertiary,
     },
 
     // Loading
@@ -527,7 +530,7 @@ const styles = StyleSheet.create({
     },
     loadingText: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginTop: spacing.md,
     },
 
@@ -542,7 +545,7 @@ const styles = StyleSheet.create({
         width: 100,
         height: 100,
         borderRadius: 50,
-        backgroundColor: `${Colors.primary}15`,
+        backgroundColor: `${colors.primary}15`,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: spacing.lg,
@@ -550,17 +553,18 @@ const styles = StyleSheet.create({
     emptyTitle: {
         ...typography.h3,
         marginBottom: 8,
+        color: colors.textPrimary,
     },
     emptySubtitle: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         textAlign: 'center',
     },
 
     // Modal
     modalContainer: {
         flex: 1,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
     },
     modalHeader: {
         flexDirection: 'row',
@@ -569,7 +573,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
         borderBottomWidth: 1,
-        borderBottomColor: Colors.border,
+        borderBottomColor: colors.border,
     },
     closeButton: {
         width: 40,
@@ -580,7 +584,7 @@ const styles = StyleSheet.create({
     },
     modalHeaderTitle: {
         ...typography.labelLarge,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
     },
     modalContent: {
         flex: 1,
@@ -591,13 +595,13 @@ const styles = StyleSheet.create({
     modalImage: {
         width: '100%',
         height: 220,
-        backgroundColor: Colors.cardBackground,
+        backgroundColor: colors.cardBackground,
     },
     modalBody: {
         padding: spacing.lg,
     },
     modalMealBadge: {
-        backgroundColor: Colors.primary,
+        backgroundColor: colors.primary,
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 12,
@@ -607,12 +611,12 @@ const styles = StyleSheet.create({
     modalMealBadgeText: {
         fontSize: 11,
         fontWeight: '700',
-        color: Colors.surface,
+        color: colors.surface,
         textTransform: 'uppercase',
     },
     modalRecipeName: {
         ...typography.h2,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
         marginBottom: spacing.md,
     },
 
@@ -620,7 +624,7 @@ const styles = StyleSheet.create({
     statsRow: {
         flexDirection: 'row',
         justifyContent: 'space-around',
-        backgroundColor: Colors.cardBackground,
+        backgroundColor: colors.cardBackground,
         borderRadius: radius.lg,
         padding: spacing.md,
         marginBottom: spacing.lg,
@@ -630,18 +634,18 @@ const styles = StyleSheet.create({
     },
     statValue: {
         ...typography.labelMedium,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
         marginTop: 4,
     },
     statLabel: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         fontSize: 11,
     },
 
     // Availability Banner
     availabilityBanner: {
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: radius.md,
         borderLeftWidth: 4,
         padding: spacing.md,
@@ -659,30 +663,30 @@ const styles = StyleSheet.create({
     },
     availabilityBannerTitle: {
         ...typography.labelMedium,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
     },
     availabilityBannerSubtitle: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
     },
 
     // Sections
     sectionTitle: {
         ...typography.h4,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
         marginBottom: spacing.md,
     },
 
     // Ingredients
     ingredientGroup: {
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: radius.md,
         padding: spacing.md,
         marginBottom: spacing.md,
         ...shadows.sm,
     },
     ingredientGroupMissing: {
-        backgroundColor: `${Colors.error}08`,
+        backgroundColor: `${colors.error}08`,
     },
     ingredientGroupHeader: {
         flexDirection: 'row',
@@ -692,7 +696,7 @@ const styles = StyleSheet.create({
     },
     ingredientGroupTitle: {
         ...typography.labelMedium,
-        color: Colors.success,
+        color: colors.success,
     },
     ingredientItem: {
         paddingVertical: 4,
@@ -700,20 +704,20 @@ const styles = StyleSheet.create({
     },
     ingredientText: {
         ...typography.bodyMedium,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
     },
     tipCard: {
         flexDirection: 'row',
         alignItems: 'flex-start',
         gap: 8,
-        backgroundColor: `${Colors.warning}15`,
+        backgroundColor: `${colors.warning}15`,
         borderRadius: radius.md,
         padding: spacing.sm,
         marginTop: spacing.sm,
     },
     tipText: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         flex: 1,
     },
 
@@ -726,19 +730,19 @@ const styles = StyleSheet.create({
         width: 26,
         height: 26,
         borderRadius: 13,
-        backgroundColor: Colors.primary,
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: spacing.md,
     },
     stepNumber: {
         ...typography.labelMedium,
-        color: Colors.surface,
+        color: colors.surface,
         fontSize: 13,
     },
     stepText: {
         ...typography.bodyMedium,
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
         flex: 1,
         lineHeight: 22,
     },

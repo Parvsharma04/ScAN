@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
     View,
     Text,
@@ -10,16 +11,21 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import * as Colors from '@/theme/colors';
+import { useThemeStore } from '@/stores/theme-store';
+import { ThemeSelector } from '@/components/ThemeSelector';
 import { typography } from '@/theme/typography';
 import { spacing, radius, shadows } from '@/theme/spacing';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePantryStore } from '@/stores/pantry-store';
+import { ThemeColors } from '@/theme/types';
 
 export default function ProfileScreen() {
     const { user, logout } = useAuthStore();
     const { getInsights } = usePantryStore();
     const insights = getInsights();
+    const { colors, mode, setMode } = useThemeStore();
+    const styles = useMemo(() => createStyles(colors), [colors]);
+    const [isThemeSelectorVisible, setThemeSelectorVisible] = useState(false);
 
     const handleLogout = () => {
         Alert.alert(
@@ -61,7 +67,7 @@ export default function ProfileScreen() {
             activeOpacity={onPress ? 0.7 : 1}
         >
             <View style={[styles.settingsIcon, danger && styles.settingsIconDanger]}>
-                <Ionicons name={icon} size={22} color={danger ? Colors.error : Colors.primary} />
+                <Ionicons name={icon} size={22} color={danger ? colors.error : colors.primary} />
             </View>
             <View style={styles.settingsContent}>
                 <Text style={[styles.settingsTitle, danger && styles.settingsTitleDanger]}>
@@ -70,7 +76,7 @@ export default function ProfileScreen() {
                 {subtitle && <Text style={styles.settingsSubtitle}>{subtitle}</Text>}
             </View>
             {showArrow && (
-                <Ionicons name="chevron-forward" size={20} color={Colors.textTertiary} />
+                <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
             )}
         </TouchableOpacity>
     );
@@ -109,7 +115,7 @@ export default function ProfileScreen() {
                     </View>
                     <View style={styles.statDivider} />
                     <View style={styles.statItem}>
-                        <Text style={[styles.statValue, { color: Colors.warning }]}>
+                        <Text style={[styles.statValue, { color: colors.warning }]}>
                             {insights.runningLowCount}
                         </Text>
                         <Text style={styles.statLabel}>Aging</Text>
@@ -141,8 +147,8 @@ export default function ProfileScreen() {
                         <SettingsItem
                             icon="color-palette-outline"
                             title="Appearance"
-                            subtitle="Light mode"
-                            showArrow={false}
+                            subtitle={mode === 'system' ? 'System Default' : mode === 'dark' ? 'Dark Mode' : 'Light Mode'}
+                            onPress={() => setThemeSelectorVisible(true)}
                         />
                         <SettingsItem
                             icon="help-circle-outline"
@@ -174,14 +180,19 @@ export default function ProfileScreen() {
                     <Text style={styles.footerText}>Made with ❤️ for grocery lovers</Text>
                 </View>
             </ScrollView>
+
+            <ThemeSelector
+                visible={isThemeSelectorVisible}
+                onClose={() => setThemeSelectorVisible(false)}
+            />
         </SafeAreaView>
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
     },
     header: {
         paddingHorizontal: spacing.lg,
@@ -189,11 +200,12 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         ...typography.h2,
+        color: colors.textPrimary,
     },
     userCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         marginHorizontal: spacing.lg,
         borderRadius: radius.xl,
         padding: spacing.lg,
@@ -203,7 +215,7 @@ const styles = StyleSheet.create({
         width: 64,
         height: 64,
         borderRadius: 32,
-        backgroundColor: Colors.primary,
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -217,15 +229,16 @@ const styles = StyleSheet.create({
     },
     userName: {
         ...typography.h3,
+        color: colors.textPrimary,
     },
     userEmail: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginTop: 2,
     },
     statsContainer: {
         flexDirection: 'row',
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         marginHorizontal: spacing.lg,
         marginTop: spacing.md,
         borderRadius: radius.lg,
@@ -238,15 +251,15 @@ const styles = StyleSheet.create({
     },
     statDivider: {
         width: 1,
-        backgroundColor: Colors.border,
+        backgroundColor: colors.border,
     },
     statValue: {
         ...typography.h2,
-        color: Colors.primary,
+        color: colors.primary,
     },
     statLabel: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginTop: spacing.xs,
     },
     section: {
@@ -255,12 +268,12 @@ const styles = StyleSheet.create({
     },
     sectionTitle: {
         ...typography.labelMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginBottom: spacing.sm,
         marginLeft: spacing.sm,
     },
     settingsCard: {
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: radius.lg,
         overflow: 'hidden',
         ...shadows.sm,
@@ -270,18 +283,18 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         padding: spacing.md,
         borderBottomWidth: 1,
-        borderBottomColor: Colors.borderLight,
+        borderBottomColor: colors.border,
     },
     settingsIcon: {
         width: 40,
         height: 40,
         borderRadius: radius.md,
-        backgroundColor: `${Colors.primary}15`,
+        backgroundColor: `${colors.primary}15`,
         justifyContent: 'center',
         alignItems: 'center',
     },
     settingsIconDanger: {
-        backgroundColor: `${Colors.error}15`,
+        backgroundColor: `${colors.error}15`,
     },
     settingsContent: {
         flex: 1,
@@ -289,13 +302,14 @@ const styles = StyleSheet.create({
     },
     settingsTitle: {
         ...typography.labelLarge,
+        color: colors.textPrimary,
     },
     settingsTitleDanger: {
-        color: Colors.error,
+        color: colors.error,
     },
     settingsSubtitle: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginTop: 2,
     },
     footer: {
@@ -304,6 +318,6 @@ const styles = StyleSheet.create({
     },
     footerText: {
         ...typography.bodySmall,
-        color: Colors.textTertiary,
+        color: colors.textTertiary,
     },
 });

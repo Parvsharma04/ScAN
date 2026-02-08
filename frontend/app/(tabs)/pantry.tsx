@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState, useRef } from 'react';
+import { useEffect, useCallback, useState, useRef, useMemo } from 'react';
 import {
     View,
     Text,
@@ -19,16 +19,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import * as Colors from '@/theme/colors';
+import { useThemeStore } from '@/stores/theme-store';
 import { typography } from '@/theme/typography';
 import { spacing, radius, shadows } from '@/theme/spacing';
 import { usePantryStore } from '@/stores/pantry-store';
 import { GroceryItem, getDaysSinceAdded } from '@/types/grocery-item';
+import { ThemeColors } from '@/theme/types';
 
 export default function PantryScreen() {
     const router = useRouter();
     const { items, isLoading, syncWithBackend, removeItem, markAsUsed, updateItem, getInsights } = usePantryStore();
     const insights = getInsights();
+    const { colors } = useThemeStore();
+    const styles = useMemo(() => createStyles(colors), [colors]);
 
     const [editModalVisible, setEditModalVisible] = useState(false);
     const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
@@ -91,9 +94,9 @@ export default function PantryScreen() {
     };
 
     const getFreshnessColor = (daysOld: number): string => {
-        if (daysOld <= 2) return Colors.success;
-        if (daysOld <= 5) return Colors.warning;
-        return Colors.error;
+        if (daysOld <= 2) return colors.success;
+        if (daysOld <= 5) return colors.warning;
+        return colors.error;
     };
 
     const getFreshnessLabel = (daysOld: number): string => {
@@ -114,7 +117,7 @@ export default function PantryScreen() {
                 <View style={styles.insightsRow}>
                     <View style={styles.insightCard}>
                         <LinearGradient
-                            colors={[Colors.primary, '#8B5CF6']}
+                            colors={[colors.primary, '#8B5CF6']}
                             style={styles.insightIconGradient}
                         >
                             <Ionicons name="cube" size={20} color="white" />
@@ -125,7 +128,7 @@ export default function PantryScreen() {
 
                     <View style={styles.insightCard}>
                         <LinearGradient
-                            colors={[Colors.success, '#10B981']}
+                            colors={[colors.success, '#10B981']}
                             style={styles.insightIconGradient}
                         >
                             <Ionicons name="sparkles" size={20} color="white" />
@@ -136,7 +139,7 @@ export default function PantryScreen() {
 
                     <View style={styles.insightCard}>
                         <LinearGradient
-                            colors={[Colors.warning, '#F59E0B']}
+                            colors={[colors.warning, '#F59E0B']}
                             style={styles.insightIconGradient}
                         >
                             <Ionicons name="time" size={20} color="white" />
@@ -187,10 +190,10 @@ export default function PantryScreen() {
                             />
                         ) : (
                             <LinearGradient
-                                colors={[`${Colors.primary}30`, `${Colors.primary}15`]}
+                                colors={[`${colors.primary}30`, `${colors.primary}15`]}
                                 style={styles.placeholderImage}
                             >
-                                <Ionicons name="cube-outline" size={28} color={Colors.primary} />
+                                <Ionicons name="cube-outline" size={28} color={colors.primary} />
                             </LinearGradient>
                         )}
                     </View>
@@ -227,7 +230,7 @@ export default function PantryScreen() {
                             onPress={() => handleUseItem(item)}
                         >
                             <LinearGradient
-                                colors={[Colors.success, '#10B981']}
+                                colors={[colors.success, '#10B981']}
                                 style={styles.useButtonGradient}
                             >
                                 <Ionicons name="checkmark" size={20} color="white" />
@@ -245,7 +248,7 @@ export default function PantryScreen() {
                 colors={['rgba(99, 102, 241, 0.1)', 'rgba(139, 92, 246, 0.05)']}
                 style={styles.emptyIconBg}
             >
-                <Ionicons name="basket-outline" size={64} color={Colors.primary} />
+                <Ionicons name="basket-outline" size={64} color={colors.primary} />
             </LinearGradient>
             <Text style={styles.emptyTitle}>Your Pantry is Empty</Text>
             <Text style={styles.emptySubtitle}>
@@ -253,7 +256,7 @@ export default function PantryScreen() {
             </Text>
             <TouchableOpacity style={styles.emptyButton} onPress={() => router.push('/scan')}>
                 <LinearGradient
-                    colors={[Colors.primary, '#8B5CF6']}
+                    colors={[colors.primary, '#8B5CF6']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.emptyButtonGradient}
@@ -285,7 +288,7 @@ export default function PantryScreen() {
                             style={styles.modalCloseButton}
                             onPress={() => setEditModalVisible(false)}
                         >
-                            <Ionicons name="close" size={24} color={Colors.textSecondary} />
+                            <Ionicons name="close" size={24} color={colors.textSecondary} />
                         </TouchableOpacity>
                     </View>
 
@@ -300,7 +303,7 @@ export default function PantryScreen() {
                                     />
                                 ) : (
                                     <View style={styles.editItemPlaceholder}>
-                                        <Ionicons name="cube-outline" size={24} color={Colors.primary} />
+                                        <Ionicons name="cube-outline" size={24} color={colors.primary} />
                                     </View>
                                 )}
                                 <Text style={styles.editItemName}>{editingItem.name}</Text>
@@ -316,7 +319,7 @@ export default function PantryScreen() {
                                             setEditQuantity(val.toString());
                                         }}
                                     >
-                                        <Ionicons name="remove" size={24} color={Colors.textPrimary} />
+                                        <Ionicons name="remove" size={24} color={colors.textPrimary} />
                                     </TouchableOpacity>
                                     <TextInput
                                         style={styles.quantityInput}
@@ -324,6 +327,7 @@ export default function PantryScreen() {
                                         onChangeText={setEditQuantity}
                                         keyboardType="numeric"
                                         textAlign="center"
+                                        placeholderTextColor={colors.textTertiary}
                                     />
                                     <TouchableOpacity
                                         style={styles.quantityButton}
@@ -332,7 +336,7 @@ export default function PantryScreen() {
                                             setEditQuantity(val.toString());
                                         }}
                                     >
-                                        <Ionicons name="add" size={24} color={Colors.textPrimary} />
+                                        <Ionicons name="add" size={24} color={colors.textPrimary} />
                                     </TouchableOpacity>
                                     <Text style={styles.unitLabel}>{editingItem.unit}</Text>
                                 </View>
@@ -346,7 +350,7 @@ export default function PantryScreen() {
                                         handleRemoveItem(editingItem);
                                     }}
                                 >
-                                    <Ionicons name="trash-outline" size={20} color={Colors.error} />
+                                    <Ionicons name="trash-outline" size={20} color={colors.error} />
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     style={styles.cancelModalButton}
@@ -359,7 +363,7 @@ export default function PantryScreen() {
                                     onPress={handleSaveEdit}
                                 >
                                     <LinearGradient
-                                        colors={[Colors.primary, '#8B5CF6']}
+                                        colors={[colors.primary, '#8B5CF6']}
                                         start={{ x: 0, y: 0 }}
                                         end={{ x: 1, y: 0 }}
                                         style={styles.saveButton}
@@ -378,7 +382,7 @@ export default function PantryScreen() {
     return (
         <View style={styles.container}>
             <LinearGradient
-                colors={[Colors.background, '#F8FAFC']}
+                colors={[colors.background, colors.background]} // Using background instead of hardcoded
                 style={StyleSheet.absoluteFill}
             />
 
@@ -409,8 +413,8 @@ export default function PantryScreen() {
                         <RefreshControl
                             refreshing={isLoading}
                             onRefresh={handleRefresh}
-                            tintColor={Colors.primary}
-                            colors={[Colors.primary]}
+                            tintColor={colors.primary}
+                            colors={[colors.primary]}
                         />
                     }
                 />
@@ -421,9 +425,10 @@ export default function PantryScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: colors.background,
     },
     safeArea: {
         flex: 1,
@@ -437,10 +442,11 @@ const styles = StyleSheet.create({
         ...typography.h1,
         fontSize: 28,
         fontWeight: '700',
+        color: colors.textPrimary,
     },
     headerSubtitle: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginTop: 2,
     },
 
@@ -455,7 +461,7 @@ const styles = StyleSheet.create({
         padding: spacing.md,
         borderRadius: radius.xl,
         borderWidth: 1,
-        borderColor: 'rgba(99, 102, 241, 0.2)',
+        borderColor: `${colors.primary}30`,
     },
     insightsRow: {
         flexDirection: 'row',
@@ -478,10 +484,11 @@ const styles = StyleSheet.create({
         ...typography.h2,
         fontSize: 24,
         fontWeight: '700',
+        color: colors.textPrimary,
     },
     insightLabel: {
         ...typography.labelSmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginTop: 2,
     },
 
@@ -499,7 +506,7 @@ const styles = StyleSheet.create({
     itemCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: radius.xl,
         overflow: 'hidden',
         ...shadows.md,
@@ -516,7 +523,7 @@ const styles = StyleSheet.create({
         width: 64,
         height: 64,
         borderRadius: radius.lg,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.cardBackground,
     },
     placeholderImage: {
         width: 64,
@@ -535,6 +542,7 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '600',
         marginBottom: spacing.xs,
+        color: colors.textPrimary,
     },
     metaRow: {
         flexDirection: 'row',
@@ -543,7 +551,7 @@ const styles = StyleSheet.create({
         marginBottom: spacing.xs,
     },
     quantityBadge: {
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
         paddingHorizontal: spacing.sm,
         paddingVertical: 4,
         borderRadius: radius.sm,
@@ -551,17 +559,17 @@ const styles = StyleSheet.create({
     quantityText: {
         ...typography.labelSmall,
         fontWeight: '600',
-        color: Colors.textPrimary,
+        color: colors.textPrimary,
     },
     categoryBadge: {
-        backgroundColor: `${Colors.primary}15`,
+        backgroundColor: `${colors.primary}15`,
         paddingHorizontal: spacing.sm,
         paddingVertical: 4,
         borderRadius: radius.sm,
     },
     categoryText: {
         ...typography.labelSmall,
-        color: Colors.primary,
+        color: colors.primary,
         fontWeight: '500',
     },
     freshnessRow: {
@@ -613,10 +621,11 @@ const styles = StyleSheet.create({
         ...typography.h2,
         marginBottom: spacing.sm,
         textAlign: 'center',
+        color: colors.textPrimary,
     },
     emptySubtitle: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         textAlign: 'center',
         marginBottom: spacing.xl,
     },
@@ -644,7 +653,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     modalContent: {
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderTopLeftRadius: radius.xl,
         borderTopRightRadius: radius.xl,
         paddingHorizontal: spacing.lg,
@@ -653,7 +662,7 @@ const styles = StyleSheet.create({
     modalHandle: {
         width: 40,
         height: 4,
-        backgroundColor: Colors.border,
+        backgroundColor: colors.border,
         borderRadius: 2,
         alignSelf: 'center',
         marginTop: spacing.md,
@@ -667,6 +676,7 @@ const styles = StyleSheet.create({
     },
     modalTitle: {
         ...typography.h2,
+        color: colors.textPrimary,
     },
     modalCloseButton: {
         padding: spacing.xs,
@@ -677,7 +687,7 @@ const styles = StyleSheet.create({
         gap: spacing.md,
         marginBottom: spacing.xl,
         padding: spacing.md,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background, // Using dynamic background
         borderRadius: radius.lg,
     },
     editItemImage: {
@@ -689,13 +699,14 @@ const styles = StyleSheet.create({
         width: 56,
         height: 56,
         borderRadius: radius.md,
-        backgroundColor: `${Colors.primary}15`,
+        backgroundColor: `${colors.primary}15`,
         justifyContent: 'center',
         alignItems: 'center',
     },
     editItemName: {
         ...typography.labelLarge,
         flex: 1,
+        color: colors.textPrimary,
     },
     inputGroup: {
         marginBottom: spacing.xl,
@@ -703,7 +714,7 @@ const styles = StyleSheet.create({
     inputLabel: {
         ...typography.labelMedium,
         marginBottom: spacing.sm,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
     },
     quantityRow: {
         flexDirection: 'row',
@@ -714,21 +725,22 @@ const styles = StyleSheet.create({
         width: 52,
         height: 52,
         borderRadius: radius.lg,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
         justifyContent: 'center',
         alignItems: 'center',
     },
     quantityInput: {
         flex: 1,
         height: 52,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
         borderRadius: radius.lg,
         ...typography.h3,
         paddingHorizontal: spacing.md,
+        color: colors.textPrimary,
     },
     unitLabel: {
         ...typography.labelLarge,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         minWidth: 44,
     },
     modalActions: {
@@ -739,7 +751,7 @@ const styles = StyleSheet.create({
         width: 52,
         height: 52,
         borderRadius: radius.lg,
-        backgroundColor: `${Colors.error}15`,
+        backgroundColor: `${colors.error}15`,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -747,13 +759,13 @@ const styles = StyleSheet.create({
         flex: 1,
         height: 52,
         borderRadius: radius.lg,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
         justifyContent: 'center',
         alignItems: 'center',
     },
     cancelModalText: {
         ...typography.labelLarge,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
     },
     saveButtonContainer: {
         flex: 2,

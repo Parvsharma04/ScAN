@@ -1,16 +1,21 @@
 import { Tabs } from 'expo-router';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Colors from '@/theme/colors';
+import { useThemeStore } from '@/stores/theme-store';
 import { spacing, radius, shadows } from '@/theme/spacing';
+import { ThemeColors } from '@/theme/types';
+import { useMemo } from 'react';
 
 export default function TabsLayout() {
+    const { colors } = useThemeStore();
+    const styles = useMemo(() => createStyles(colors), [colors]);
+
     return (
         <Tabs
             screenOptions={{
                 headerShown: false,
-                tabBarActiveTintColor: Colors.primary,
-                tabBarInactiveTintColor: Colors.textTertiary,
+                tabBarActiveTintColor: colors.primary,
+                tabBarInactiveTintColor: colors.textTertiary,
                 tabBarStyle: styles.tabBar,
                 tabBarLabelStyle: styles.tabLabel,
                 tabBarItemStyle: styles.tabItem,
@@ -75,9 +80,9 @@ export default function TabsLayout() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     tabBar: {
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderTopWidth: 0,
         height: 80,
         paddingTop: spacing.sm,
@@ -99,7 +104,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     iconContainerActive: {
-        backgroundColor: Colors.primary,
+        backgroundColor: colors.primary,
         ...shadows.md,
     },
 });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
     View,
     Text,
@@ -15,13 +15,14 @@ import * as Haptics from 'expo-haptics';
 import { randomUUID } from 'expo-crypto';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Colors from '@/theme/colors';
+import { useThemeStore } from '@/stores/theme-store';
 import { typography } from '@/theme/typography';
 import { spacing, radius, shadows } from '@/theme/spacing';
 import { usePantryStore } from '@/stores/pantry-store';
 import { detectionService } from '@/services/detection-service';
 import { DetectionResult } from '@/types/detection-result';
 import { GroceryItem } from '@/types/grocery-item';
+import { ThemeColors } from '@/theme/types';
 
 const { width, height } = Dimensions.get('window');
 const SCAN_BOX_SIZE = width * 0.75;
@@ -40,6 +41,8 @@ export default function ScanScreen() {
     const toastOpacity = useRef(new Animated.Value(0)).current;
 
     const { addItem } = usePantryStore();
+    const { colors } = useThemeStore();
+    const styles = useMemo(() => createStyles(colors), [colors]);
 
     // Handle barcode scan
     const handleBarcodeScanned = async (result: BarcodeScanningResult) => {
@@ -184,7 +187,7 @@ export default function ScanScreen() {
         return (
             <SafeAreaView style={styles.container}>
                 <View style={styles.permissionContainer}>
-                    <Ionicons name="camera-outline" size={64} color={Colors.textSecondary} />
+                    <Ionicons name="camera-outline" size={64} color={colors.textSecondary} />
                     <Text style={styles.permissionTitle}>Camera Access Needed</Text>
                     <Text style={styles.permissionText}>
                         ScAN needs camera access to scan barcodes and products.
@@ -234,7 +237,7 @@ export default function ScanScreen() {
                         <View style={[styles.corner, styles.cornerBR]} />
 
                         {scanState === 'processing' && (
-                            <ActivityIndicator size="large" color={Colors.primary} />
+                            <ActivityIndicator size="large" color={colors.primary} />
                         )}
                     </View>
                 </View>
@@ -306,7 +309,7 @@ export default function ScanScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: 'black',
@@ -344,13 +347,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     scanBoxSuccess: {
-        borderColor: Colors.success,
+        borderColor: colors.success,
     },
     corner: {
         position: 'absolute',
         width: 40,
         height: 40,
-        borderColor: Colors.primary,
+        borderColor: colors.primary,
         borderWidth: 4,
     },
     cornerTL: {
@@ -399,7 +402,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     resultContainer: {
-        backgroundColor: Colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: radius.xl,
         padding: spacing.lg,
     },
@@ -412,7 +415,7 @@ const styles = StyleSheet.create({
         width: 56,
         height: 56,
         borderRadius: radius.md,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
         marginRight: spacing.md,
     },
     resultTextContainer: {
@@ -421,17 +424,18 @@ const styles = StyleSheet.create({
     resultTitle: {
         ...typography.h3,
         marginBottom: 2,
+        color: colors.textPrimary,
     },
     resultBrand: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
     },
     toastContainer: {
         position: 'absolute',
         top: 100,
         left: spacing.lg,
         right: spacing.lg,
-        backgroundColor: Colors.success,
+        backgroundColor: colors.success,
         borderRadius: radius.lg,
         padding: spacing.md,
         flexDirection: 'row',
@@ -446,7 +450,7 @@ const styles = StyleSheet.create({
     },
     resultConfidence: {
         ...typography.bodySmall,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         marginBottom: spacing.lg,
     },
     resultActions: {
@@ -457,14 +461,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: Colors.primary,
+        backgroundColor: colors.primary,
         borderRadius: radius.md,
         height: 52,
         gap: spacing.sm,
     },
     addButtonText: {
         ...typography.labelLarge,
-        color: 'white',
+        color: colors.textInverse,
     },
     cancelButton: {
         alignItems: 'center',
@@ -473,28 +477,29 @@ const styles = StyleSheet.create({
     },
     cancelButtonText: {
         ...typography.labelMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
     },
     permissionContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
         padding: spacing.xl,
-        backgroundColor: Colors.background,
+        backgroundColor: colors.background,
     },
     permissionTitle: {
         ...typography.h3,
         marginTop: spacing.lg,
         marginBottom: spacing.sm,
+        color: colors.textPrimary,
     },
     permissionText: {
         ...typography.bodyMedium,
-        color: Colors.textSecondary,
+        color: colors.textSecondary,
         textAlign: 'center',
         marginBottom: spacing.lg,
     },
     permissionButton: {
-        backgroundColor: Colors.primary,
+        backgroundColor: colors.primary,
         borderRadius: radius.md,
         paddingHorizontal: spacing.xl,
         height: 48,
@@ -502,6 +507,6 @@ const styles = StyleSheet.create({
     },
     permissionButtonText: {
         ...typography.labelLarge,
-        color: 'white',
+        color: colors.textInverse,
     },
 });

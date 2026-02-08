@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import {
     View,
     Text,
@@ -10,10 +10,12 @@ import {
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import * as Colors from '@/theme/colors';
+import { useThemeStore } from '@/stores/theme-store';
 import { typography } from '@/theme/typography';
 import { spacing, radius } from '@/theme/spacing';
 import { STORAGE_KEYS } from '@/config/app-config';
+import { ThemeColors } from '@/theme/types';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const { width } = Dimensions.get('window');
 
@@ -48,6 +50,9 @@ const PAGES: OnboardingPage[] = [
 export default function OnboardingScreen() {
     const [currentPage, setCurrentPage] = useState(0);
     const flatListRef = useRef<FlatList>(null);
+    const { colors } = useThemeStore();
+
+    const styles = useMemo(() => createStyles(colors), [colors]);
 
     const handleNext = () => {
         if (currentPage < PAGES.length - 1) {
@@ -92,48 +97,55 @@ export default function OnboardingScreen() {
 
     return (
         <View style={styles.container}>
-            {/* Skip Button */}
-            <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-                <Text style={styles.skipText}>Skip</Text>
-            </TouchableOpacity>
-
-            {/* Pages */}
-            <FlatList
-                ref={flatListRef}
-                data={PAGES}
-                renderItem={renderPage}
-                keyExtractor={(item) => item.id}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(e) => {
-                    const index = Math.round(e.nativeEvent.contentOffset.x / width);
-                    setCurrentPage(index);
-                }}
-            />
-
-            {/* Bottom Controls */}
-            <View style={styles.bottomContainer}>
-                {renderDots()}
-                <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
-                    <Text style={styles.nextText}>
-                        {currentPage === PAGES.length - 1 ? 'Get Started' : 'Next'}
-                    </Text>
-                    <Ionicons
-                        name={currentPage === PAGES.length - 1 ? 'checkmark' : 'arrow-forward'}
-                        size={20}
-                        color={Colors.primary}
-                    />
+            <LinearGradient
+                colors={colors.primaryGradient}
+                style={styles.gradient}
+            >
+                {/* Skip Button */}
+                <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
+                    <Text style={styles.skipText}>Skip</Text>
                 </TouchableOpacity>
-            </View>
+
+                {/* Pages */}
+                <FlatList
+                    ref={flatListRef}
+                    data={PAGES}
+                    renderItem={renderPage}
+                    keyExtractor={(item) => item.id}
+                    horizontal
+                    pagingEnabled
+                    showsHorizontalScrollIndicator={false}
+                    onMomentumScrollEnd={(e) => {
+                        const index = Math.round(e.nativeEvent.contentOffset.x / width);
+                        setCurrentPage(index);
+                    }}
+                />
+
+                {/* Bottom Controls */}
+                <View style={styles.bottomContainer}>
+                    {renderDots()}
+                    <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
+                        <Text style={styles.nextText}>
+                            {currentPage === PAGES.length - 1 ? 'Get Started' : 'Next'}
+                        </Text>
+                        <Ionicons
+                            name={currentPage === PAGES.length - 1 ? 'checkmark' : 'arrow-forward'}
+                            size={20}
+                            color={colors.primary}
+                        />
+                    </TouchableOpacity>
+                </View>
+            </LinearGradient>
         </View>
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.primary,
+    },
+    gradient: {
+        flex: 1,
     },
     skipButton: {
         position: 'absolute',
@@ -209,6 +221,6 @@ const styles = StyleSheet.create({
     },
     nextText: {
         ...typography.labelLarge,
-        color: Colors.primary,
+        color: colors.primary,
     },
 });
