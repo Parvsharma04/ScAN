@@ -4,9 +4,10 @@ import {
     Text,
     StyleSheet,
     TouchableOpacity,
-    Alert,
     Dimensions,
     ActivityIndicator,
+    Image,
+    Animated,
 } from 'react-native';
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -34,6 +35,9 @@ export default function ScanScreen() {
     const [detectionResult, setDetectionResult] = useState<DetectionResult | null>(null);
     const [lastScannedCode, setLastScannedCode] = useState<string | null>(null);
     const processingRef = useRef(false);
+    const [showToast, setShowToast] = useState(false);
+    const [toastMessage, setToastMessage] = useState('');
+    const toastOpacity = useRef(new Animated.Value(0)).current;
 
     const { addItem } = usePantryStore();
 
@@ -79,11 +83,24 @@ export default function ScanScreen() {
                     setScanState('success');
                     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 } else {
-                    Alert.alert('No Product Found', 'Could not identify a product in the image.');
+                    // Silent fail - just reset to idle
+                    setToastMessage('Could not identify product');
+                    setShowToast(true);
+                    Animated.sequence([
+                        Animated.timing(toastOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+                        Animated.delay(2000),
+                        Animated.timing(toastOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),
+                    ]).start(() => setShowToast(false));
                     setScanState('idle');
                 }
             } catch (error) {
-                Alert.alert('Error', 'Failed to process image');
+                setToastMessage('Failed to process image');
+                setShowToast(true);
+                Animated.sequence([
+                    Animated.timing(toastOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+                    Animated.delay(2000),
+                    Animated.timing(toastOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),
+                ]).start(() => setShowToast(false));
                 setScanState('idle');
             }
         }
@@ -110,10 +127,23 @@ export default function ScanScreen() {
         try {
             await addItem(newItem, 'scan');
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert('Added!', `${newItem.name} added to pantry`);
+            // Show success toast
+            setToastMessage(`${newItem.name} added to pantry!`);
+            setShowToast(true);
+            Animated.sequence([
+                Animated.timing(toastOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+                Animated.delay(2000),
+                Animated.timing(toastOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),
+            ]).start(() => setShowToast(false));
             resetScan();
         } catch (error) {
-            Alert.alert('Error', 'Failed to add item to pantry. It may have been saved locally.');
+            setToastMessage('Failed to add item. Saved locally.');
+            setShowToast(true);
+            Animated.sequence([
+                Animated.timing(toastOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+                Animated.delay(2000),
+                Animated.timing(toastOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),
+            ]).start(() => setShowToast(false));
             resetScan();
         }
     };
@@ -195,13 +225,23 @@ export default function ScanScreen() {
                     {/* Detection Result */}
                     {scanState === 'success' && detectionResult && (
                         <View style={styles.resultContainer}>
-                            <Text style={styles.resultTitle}>{detectionResult.primaryPrediction}</Text>
-                            {detectionResult.product?.brand && (
-                                <Text style={styles.resultBrand}>{detectionResult.product.brand}</Text>
-                            )}
-                            <Text style={styles.resultConfidence}>
-                                {Math.round(detectionResult.confidence * 100)}% confidence
-                            </Text>
+                            <View style={styles.resultHeader}>
+                                {detectionResult.product?.imageUrl && (
+                                    <Image
+                                        source={{ uri: detectionResult.product.imageUrl }}
+                                        style={styles.productThumbnail}
+                                        resizeMode="contain"
+                                    />
+                                )}
+                                <View style={styles.resultTextContainer}>
+                                    <Text style={styles.resultTitle} numberOfLines={2}>
+                                        {detectionResult.primaryPrediction}
+                                    </Text>
+                                    {detectionResult.product?.brand && (
+                                        <Text style={styles.resultBrand}>{detectionResult.product.brand}</Text>
+                                    )}
+                                </View>
+                            </View>
                             <View style={styles.resultActions}>
                                 <TouchableOpacity style={styles.addButton} onPress={() => handleAddToPantry(1)}>
                                     <Ionicons name="add" size={24} color="white" />
@@ -235,6 +275,14 @@ export default function ScanScreen() {
                     )}
                 </View>
             </View>
+
+            {/* Success Toast */}
+            {showToast && (
+                <Animated.View style={[styles.toastContainer, { opacity: toastOpacity }]}>
+                    <Ionicons name="checkmark-circle" size={24} color="white" />
+                    <Text style={styles.toastText}>{toastMessage}</Text>
+                </Animated.View>
+            )}
         </View>
     );
 }
@@ -335,18 +383,47 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.surface,
         borderRadius: radius.xl,
         padding: spacing.lg,
+    },
+    resultHeader: {
+        flexDirection: 'row',
         alignItems: 'center',
+        marginBottom: spacing.md,
+    },
+    productThumbnail: {
+        width: 56,
+        height: 56,
+        borderRadius: radius.md,
+        backgroundColor: Colors.background,
+        marginRight: spacing.md,
+    },
+    resultTextContainer: {
+        flex: 1,
     },
     resultTitle: {
         ...typography.h3,
-        textAlign: 'center',
-        marginBottom: spacing.xs,
+        marginBottom: 2,
     },
     resultBrand: {
         ...typography.bodyMedium,
         color: Colors.textSecondary,
-        textAlign: 'center',
-        marginBottom: spacing.xs,
+    },
+    toastContainer: {
+        position: 'absolute',
+        top: 100,
+        left: spacing.lg,
+        right: spacing.lg,
+        backgroundColor: Colors.success,
+        borderRadius: radius.lg,
+        padding: spacing.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: spacing.sm,
+        ...shadows.md,
+    },
+    toastText: {
+        ...typography.labelLarge,
+        color: 'white',
     },
     resultConfidence: {
         ...typography.bodySmall,
