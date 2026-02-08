@@ -233,6 +233,9 @@ export class RecipeService {
         difficulty: ['easy', 'medium', 'hard'].includes(recipe.difficulty)
           ? recipe.difficulty
           : 'medium',
+        mealType: ['breakfast', 'lunch', 'dinner', 'snacks', 'beverages'].includes(recipe.mealType)
+          ? recipe.mealType
+          : 'other',
         ingredients: Array.isArray(recipe.ingredients) ? recipe.ingredients : [],
         missingIngredients: Array.isArray(recipe.missingIngredients)
           ? recipe.missingIngredients.filter((ing: string) =>

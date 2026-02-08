@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 import { AppConfigService } from '../../config/config.service';
 import { LLMProvider, LLMRecipeResponse } from './llm-provider.interface';
+import { RecipePromptService } from './recipe-prompt.service';
 
 @Injectable()
 export class GroqLLMProvider implements LLMProvider {
@@ -10,7 +11,10 @@ export class GroqLLMProvider implements LLMProvider {
   private readonly apiKey: string | undefined;
   private readonly model: string = 'llama-3.3-70b-versatile'; // Recommended model for recipes
 
-  constructor(private configService: AppConfigService) {
+  constructor(
+    private configService: AppConfigService,
+    private promptService: RecipePromptService,
+  ) {
     this.apiKey = this.configService.groqApiKey;
   }
 
@@ -54,8 +58,11 @@ export class GroqLLMProvider implements LLMProvider {
         constraints += `Meal type: ${mealType}. `;
       }
 
-      // Build the prompt
-      const prompt = this.buildRecipePrompt(availableIngredients, constraints);
+      // Build the prompt using shared service
+      const prompt = this.promptService.buildRecipePrompt(
+        availableIngredients,
+        constraints,
+      );
 
       // Call Groq API
       const response = await axios.post(
@@ -65,8 +72,7 @@ export class GroqLLMProvider implements LLMProvider {
           messages: [
             {
               role: 'system',
-              content:
-                'You are a helpful cooking assistant that generates recipe suggestions in JSON format.',
+              content: this.promptService.getSystemMessage(),
             },
             {
               role: 'user',
@@ -103,54 +109,5 @@ export class GroqLLMProvider implements LLMProvider {
       }
       throw new Error(`Groq failed to generate recipes: ${error.message}`);
     }
-  }
-
-  private buildRecipePrompt(
-    availableIngredients: string[] | any[],
-    constraints: string,
-  ): string {
-    const ingredientsList = availableIngredients.length > 0
-      ? availableIngredients.join(', ')
-      : 'common pantry staples (suggest recipes with basic ingredients like rice, pasta, vegetables, eggs, etc.)';
-
-    return `You are a helpful cooking assistant. Generate 5 delicious recipe suggestions.
-
-${availableIngredients.length > 0 ? `Available ingredients: ${ingredientsList}` : 'The user has an empty pantry. Suggest recipes with common, easy-to-find ingredients.'}
-
-${constraints}
-
-IMPORTANT: Respond with ONLY valid JSON. The JSON structure must be:
-{
-  "recipes": [
-    {
-      "name": "Recipe Name",
-      "description": "Brief description",
-      "prepTime": 10,
-      "cookTime": 20,
-      "servings": 2,
-      "difficulty": "easy|medium|hard",
-      "mealType": "breakfast|lunch|dinner|snacks|beverages",
-      "ingredients": ["ingredient1", "ingredient2"],
-      "missingIngredients": ["optional ingredient not in pantry"],
-      "instructions": "Step-by-step cooking instructions",
-      "tips": ["cooking tip 1", "tip 2"],
-      "vegetarian": true,
-      "vegan": false,
-      "glutenFree": false
-    }
-  ]
-}
-
-Rules:
-1. ${availableIngredients.length > 0 ? 'Use ONLY ingredients from the available list, plus common pantry staples (salt, pepper, oil, water)' : 'Suggest recipes with commonly available ingredients that a new cook might have'}
-2. "missingIngredients" should be ingredients that would enhance the recipe but are optional
-3. Each recipe must have clear, numbered step-by-step instructions
-4. Ensure recipes are practical and realistic
-5. ${availableIngredients.length > 0 ? 'Prioritize recipes that use the most available ingredients' : 'Include a variety of easy-to-make recipes'}
-6. Set vegetarian/vegan/glutenFree flags accurately
-7. Difficulty should be based on cooking skill required
-8. mealType MUST be one of: breakfast, lunch, dinner, snacks, beverages - categorize each recipe appropriately
-
-Generate the recipes now:`;
   }
 }

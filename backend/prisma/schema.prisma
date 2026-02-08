@@ -130,11 +130,13 @@ model RecipeCache {
   generatedAt            DateTime @default(now())
   expiresAt              DateTime // TTL for cache expiry
   hitCount               Int      @default(0) // how many times this recipe was returned
+  mealType               String? // "breakfast", "lunch", "dinner", "snacks", "beverages"
 
   @@index([cuisine])
   @@index([difficulty])
   @@index([tags])
   @@index([expiresAt])
+  @@index([mealType])
   @@map("recipe_cache")
 }
 

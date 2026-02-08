@@ -4,6 +4,7 @@ import { DatabaseModule } from '../database/database.module';
 import { GeminiLLMProvider } from './llm/gemini-llm.provider';
 import { GroqLLMProvider } from './llm/groq-llm.provider';
 import { LLMAdapterService } from './llm/llm-adapter.service';
+import { RecipePromptService } from './llm/recipe-prompt.service';
 import { RecipeCacheService } from './recipe-cache.service';
 import { RecipeLLMService } from './recipe-llm.service';
 import { RecipeSignatureService } from './recipe-signature.service';
@@ -18,6 +19,8 @@ import { RecipeService } from './recipe.service';
     RecipeSignatureService,
     RecipeLLMService, // Keep for backward compatibility
     RecipeCacheService,
+    // Shared prompt service
+    RecipePromptService,
     // LLM Adapter Pattern providers
     GroqLLMProvider,
     GeminiLLMProvider,
@@ -25,4 +28,5 @@ import { RecipeService } from './recipe.service';
   ],
   exports: [RecipeService, LLMAdapterService],
 })
-export class RecipeModule {}
+export class RecipeModule { }
+
