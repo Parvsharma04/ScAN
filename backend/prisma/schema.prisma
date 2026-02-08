@@ -107,7 +107,7 @@ model ScanLog {
 
 model RecipeCache {
   id                     String   @id @default(cuid())
-  recipeSignature        String   @unique // Hash of (ingredients + constraints + promptVersion + model)
+  recipeSignature        String   // Hash of (ingredients + constraints + promptVersion + model)
   recipeName             String
   description            String?
   prepTime               Int // minutes
@@ -137,6 +137,7 @@ model RecipeCache {
   @@index([tags])
   @@index([expiresAt])
   @@index([mealType])
+  @@index([recipeSignature])
   @@map("recipe_cache")
 }
 

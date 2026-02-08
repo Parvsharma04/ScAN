@@ -10,6 +10,7 @@ import { RecipeLLMService } from './recipe-llm.service';
 import { RecipeSignatureService } from './recipe-signature.service';
 import { RecipeController } from './recipe.controller';
 import { RecipeService } from './recipe.service';
+import { ImageSearchService } from './image-search.service';
 
 @Module({
   imports: [DatabaseModule, AppConfigModule],
@@ -25,6 +26,7 @@ import { RecipeService } from './recipe.service';
     GroqLLMProvider,
     GeminiLLMProvider,
     LLMAdapterService,
+    ImageSearchService,
   ],
   exports: [RecipeService, LLMAdapterService],
 })

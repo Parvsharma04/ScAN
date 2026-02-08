@@ -3,7 +3,7 @@ import { ConfigService as NestConfigService } from '@nestjs/config';
 
 @Injectable()
 export class AppConfigService {
-  constructor(private nestConfigService: NestConfigService) {}
+  constructor(private nestConfigService: NestConfigService) { }
 
   // Server
   get port(): number {
@@ -47,6 +47,16 @@ export class AppConfigService {
   // Groq LLM
   get groqApiKey(): string | undefined {
     return this.nestConfigService.get<string>('GROQ_API_KEY');
+  }
+
+  // Pexels API (for images)
+  get pexelsApiKey(): string | undefined {
+    return this.nestConfigService.get<string>('PEXELS_API_KEY');
+  }
+
+  // Image Provider (pixels, unsplash, etc - currently only pexels implemented)
+  get imageProvider(): string {
+    return this.nestConfigService.get<string>('IMAGE_PROVIDER', 'pexels');
   }
 
   // LLM Provider Selection (groq, gemini)

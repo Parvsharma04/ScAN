@@ -13,32 +13,33 @@ export class RecipeCacheService {
     limit: number = 5,
   ): Promise<any[] | null> {
     try {
-      // Check if cache entry exists and is not expired
-      const cacheEntry = await this.prisma.recipeCache.findUnique({
+      // Check if cache entries exist and are not expired
+      const cacheEntries = await this.prisma.recipeCache.findMany({
         where: { recipeSignature },
+        take: limit,
       });
 
-      if (!cacheEntry) {
+      if (!cacheEntries || cacheEntries.length === 0) {
         return null; // Cache miss
       }
 
-      // Check if cache has expired
-      if (new Date() > new Date(cacheEntry.expiresAt)) {
-        // Cache expired, delete it
-        await this.prisma.recipeCache.delete({
+      // Check if first entry has expired (all with same signature expire together)
+      if (new Date() > new Date(cacheEntries[0].expiresAt)) {
+        // Cache expired, delete them all
+        await this.prisma.recipeCache.deleteMany({
           where: { recipeSignature },
         });
         return null;
       }
 
-      // Update hit count
-      await this.prisma.recipeCache.update({
+      // Update hit count for all
+      await this.prisma.recipeCache.updateMany({
         where: { recipeSignature },
         data: { hitCount: { increment: 1 } },
       });
 
-      // Return the cached recipe as an array
-      return [this.formatRecipeForResponse(cacheEntry)];
+      // Return the cached recipes as an array
+      return cacheEntries.map(entry => this.formatRecipeForResponse(entry));
     } catch (error) {
       console.error('Error looking up recipe cache:', error);
       return null;
@@ -193,6 +194,7 @@ export class RecipeCacheService {
       vegan: cacheEntry.vegan,
       glutenFree: cacheEntry.glutenFree,
       confidence: cacheEntry.confidence,
+      imageUrl: (cacheEntry.recipePayload as any)?.imageUrl || null,
       fromCache: true,
     };
   }

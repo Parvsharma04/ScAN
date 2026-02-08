@@ -5,6 +5,7 @@ import { LLMAdapterService } from './llm/llm-adapter.service';
 import { RecipeCacheService } from './recipe-cache.service';
 import { RecipeLLMService } from './recipe-llm.service';
 import { RecipeSignatureService } from './recipe-signature.service';
+import { ImageSearchService } from './image-search.service';
 
 @Injectable()
 export class RecipeService {
@@ -14,6 +15,7 @@ export class RecipeService {
     private llmService: RecipeLLMService, // Keep for backward compatibility
     private llmAdapter: LLMAdapterService, // New adapter service
     private cacheService: RecipeCacheService,
+    private imageSearchService: ImageSearchService,
   ) { }
 
   /**
@@ -125,6 +127,21 @@ export class RecipeService {
         );
       }
 
+      // 7.5 Fetch images for recipes
+      // We do this in parallel to speed it up
+      await Promise.all(
+        validatedRecipes.map(async (recipe) => {
+          try {
+            const imageUrl = await this.imageSearchService.searchImage(recipe.name);
+            if (imageUrl) {
+              recipe.imageUrl = imageUrl;
+            }
+          } catch (e) {
+            console.warn(`Failed to fetch image for recipe ${recipe.name}`, e);
+          }
+        })
+      );
+
       // 8. Cache the validated recipes
       await this.cacheService.cacheRecipes(
         recipeSignature,
@@ -137,6 +154,7 @@ export class RecipeService {
       const formattedRecipes = validatedRecipes.map((recipe) => ({
         id: `recipe_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         recipeName: recipe.name,
+        imageUrl: recipe.imageUrl,
         description: recipe.description,
         prepTime: recipe.prepTime,
         cookTime: recipe.cookTime || 0,
