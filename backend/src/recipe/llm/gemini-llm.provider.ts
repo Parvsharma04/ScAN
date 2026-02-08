@@ -26,6 +26,7 @@ export class GeminiLLMProvider implements LLMProvider {
     dishType: string | null,
     ethnicity: string | null,
     dietaryRestrictions: string[] | any[] = [],
+    mealType?: string | null,
   ): Promise<LLMRecipeResponse> {
     if (!this.apiKey) {
       throw new Error('GEMINI_API_KEY not configured');
@@ -47,6 +48,9 @@ export class GeminiLLMProvider implements LLMProvider {
       }
       if (dishType) {
         constraints += `Dish type: ${dishType}. `;
+      }
+      if (mealType && mealType !== 'all') {
+        constraints += `Meal type: ${mealType}. `;
       }
 
       // Build the prompt
@@ -114,9 +118,13 @@ export class GeminiLLMProvider implements LLMProvider {
     availableIngredients: string[] | any[],
     constraints: string,
   ): string {
-    return `You are a helpful cooking assistant. Generate 5 delicious recipe suggestions based on the ingredients the user has available.
+    const ingredientsList = availableIngredients.length > 0
+      ? availableIngredients.join(', ')
+      : 'common pantry staples (suggest recipes with basic ingredients like rice, pasta, vegetables, eggs, etc.)';
 
-Available ingredients: ${availableIngredients.join(', ')}
+    return `You are a helpful cooking assistant. Generate 5 delicious recipe suggestions.
+
+${availableIngredients.length > 0 ? `Available ingredients: ${ingredientsList}` : 'The user has an empty pantry. Suggest recipes with common, easy-to-find ingredients.'}
 
 ${constraints}
 
@@ -130,6 +138,7 @@ IMPORTANT: You MUST respond with ONLY valid JSON (no markdown, no extra text). T
       "cookTime": 20,
       "servings": 2,
       "difficulty": "easy|medium|hard",
+      "mealType": "breakfast|lunch|dinner|snacks|beverages",
       "ingredients": ["ingredient1", "ingredient2"],
       "missingIngredients": ["optional ingredient not in pantry"],
       "instructions": "Step-by-step cooking instructions",
@@ -142,13 +151,14 @@ IMPORTANT: You MUST respond with ONLY valid JSON (no markdown, no extra text). T
 }
 
 Rules:
-1. Use ONLY ingredients from the available list, plus common pantry staples (salt, pepper, oil, water)
+1. ${availableIngredients.length > 0 ? 'Use ONLY ingredients from the available list, plus common pantry staples (salt, pepper, oil, water)' : 'Suggest recipes with commonly available ingredients that a new cook might have'}
 2. "missingIngredients" should be ingredients that would enhance the recipe but are optional
 3. Each recipe must have clear, numbered step-by-step instructions
 4. Ensure recipes are practical and realistic
-5. Prioritize recipes that use the most available ingredients
+5. ${availableIngredients.length > 0 ? 'Prioritize recipes that use the most available ingredients' : 'Include a variety of easy-to-make recipes'}
 6. Set vegetarian/vegan/glutenFree flags accurately
 7. Difficulty should be based on cooking skill required
+8. mealType MUST be one of: breakfast, lunch, dinner, snacks, beverages - categorize each recipe appropriately
 
 Generate the recipes now:`;
   }

@@ -71,6 +71,7 @@ export class LLMAdapterService {
     dishType: string | null,
     ethnicity: string | null,
     dietaryRestrictions: string[] | any[] = [],
+    mealType?: string | null,
   ): Promise<LLMRecipeResponse> {
     if (!this.activeProvider) {
       throw new Error(
@@ -87,6 +88,7 @@ export class LLMAdapterService {
         dishType,
         ethnicity,
         dietaryRestrictions,
+        mealType,
       );
       console.log(
         `✅ Successfully generated ${response.recipes.length} recipes`,

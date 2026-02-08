@@ -10,6 +10,7 @@ export interface LLMRecipeResponse {
     cookTime?: number;
     servings?: number;
     difficulty: 'easy' | 'medium' | 'hard';
+    mealType?: 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'beverages' | 'other';
     ingredients: string[];
     missingIngredients: string[];
     instructions: string;
@@ -29,6 +30,7 @@ export interface LLMProvider {
     dishType: string | null,
     ethnicity: string | null,
     dietaryRestrictions: string[] | any[],
+    mealType?: string | null,
   ): Promise<LLMRecipeResponse>;
 
   /**

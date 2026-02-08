@@ -10,6 +10,10 @@ export class GenerateRecipeDto {
   ethnicity?: string; // "indian", "italian", "thai", "mexican", etc.
 
   @IsOptional()
+  @IsString()
+  mealType?: string; // "breakfast", "lunch", "dinner", "snacks", "beverages"
+
+  @IsOptional()
   @IsArray()
   dietaryRestrictions?: any[]; // "vegetarian", "vegan", "gluten-free", etc. (stored as JSON)
 }

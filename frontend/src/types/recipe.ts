@@ -1,3 +1,13 @@
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'beverages' | 'other';
+
+export const MEAL_TYPES: { id: MealType; label: string; icon: string }[] = [
+    { id: 'breakfast', label: 'Breakfast', icon: 'sunny-outline' },
+    { id: 'lunch', label: 'Lunch', icon: 'restaurant-outline' },
+    { id: 'dinner', label: 'Dinner', icon: 'moon-outline' },
+    { id: 'snacks', label: 'Snacks', icon: 'cafe-outline' },
+    { id: 'beverages', label: 'Beverages', icon: 'beer-outline' },
+];
+
 export interface Recipe {
     id: string;
     name: string;
@@ -9,6 +19,7 @@ export interface Recipe {
     category: string;
     servings: number;
     difficulty: 'easy' | 'medium' | 'hard';
+    mealType: MealType;
 }
 
 export interface RecipeIngredient {
@@ -40,6 +51,14 @@ export function getMissingIngredients(recipe: Recipe, pantryItems: string[]): Re
     const pantryLower = pantryItems.map(i => i.toLowerCase());
     return recipe.ingredients.filter(ingredient =>
         !pantryLower.some(item => item.includes(ingredient.name.toLowerCase()))
+    );
+}
+
+// Get list of available ingredients
+export function getAvailableIngredients(recipe: Recipe, pantryItems: string[]): RecipeIngredient[] {
+    const pantryLower = pantryItems.map(i => i.toLowerCase());
+    return recipe.ingredients.filter(ingredient =>
+        pantryLower.some(item => item.includes(ingredient.name.toLowerCase()))
     );
 }
 
@@ -111,6 +130,13 @@ export function recipeFromJson(json: Record<string, unknown>): Recipe {
         return [];
     };
 
+    // Parse meal type
+    const parseMealType = (data: unknown): MealType => {
+        const validTypes: MealType[] = ['breakfast', 'lunch', 'dinner', 'snacks', 'beverages', 'other'];
+        const type = String(data ?? 'other').toLowerCase() as MealType;
+        return validTypes.includes(type) ? type : 'other';
+    };
+
     return {
         id: String(json.id ?? ''),
         name: (json.recipeName ?? json.name ?? 'Unknown Recipe') as string,
@@ -122,5 +148,6 @@ export function recipeFromJson(json: Record<string, unknown>): Recipe {
         category: (json.cuisine ?? json.category ?? 'Other') as string,
         servings: Number(json.servings ?? 2),
         difficulty: (json.difficulty as Recipe['difficulty']) ?? 'medium',
+        mealType: parseMealType(json.mealType),
     };
 }

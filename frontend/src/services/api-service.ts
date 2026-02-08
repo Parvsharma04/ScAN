@@ -198,6 +198,7 @@ class ApiService {
     async generateRecipes(params?: {
         dishType?: string;
         ethnicity?: string;
+        mealType?: string;
         dietaryRestrictions?: string[];
     }): Promise<Recipe[]> {
         const result = await this.request<{ recipes: Record<string, unknown>[] }>('/recipes/generate', {

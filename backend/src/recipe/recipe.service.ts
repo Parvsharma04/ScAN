@@ -44,11 +44,7 @@ export class RecipeService {
         },
       });
 
-      if (pantryItems.length === 0) {
-        throw new BadRequestException('Pantry is empty. Please add some ingredients first.');
-      }
-
-      // Extract ingredient names
+      // Extract ingredient names (works with empty pantry for discovery mode)
       const availableIngredients = this.signatureService.extractIngredientsFromPantry(
         pantryItems,
       );
@@ -59,6 +55,7 @@ export class RecipeService {
       const normalizedRestrictions = this.signatureService.normalizeDietaryRestrictions(
         dto.dietaryRestrictions || [],
       );
+      const mealType = dto.mealType || null;
 
       // 3. Generate recipe signature
       const recipeSignature = this.signatureService.generateSignature(
@@ -113,6 +110,7 @@ export class RecipeService {
         normalizedDishType,
         normalizedEthnicity,
         normalizedRestrictions,
+        mealType,
       );
 
       // 7. Validate and normalize LLM response
@@ -144,6 +142,7 @@ export class RecipeService {
         cookTime: recipe.cookTime || 0,
         servings: recipe.servings || 2,
         difficulty: recipe.difficulty,
+        mealType: recipe.mealType || 'other',
         cuisine: normalizedEthnicity,
         ingredientsUsed: recipe.ingredients,
         missingIngredients: recipe.missingIngredients,
