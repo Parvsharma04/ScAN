@@ -110,12 +110,29 @@ export default function ScanScreen() {
     const handleAddToPantry = async (quantity: number = 1) => {
         if (!detectionResult) return;
 
+        console.log('Detection result:', JSON.stringify(detectionResult, null, 2));
+        console.log('Image URL:', detectionResult.product?.imageUrl);
+
+        // Parse quantity from product data (e.g., "1 kg" -> quantity: 1, unit: "kg")
+        let parsedQuantity = quantity;
+        let parsedUnit = 'pcs';
+
+        if (detectionResult.product?.quantity) {
+            const qtyMatch = detectionResult.product.quantity.match(/(\d+(?:\.\d+)?)\s*(g|kg|ml|l|oz|lb|pcs)?/i);
+            if (qtyMatch) {
+                parsedQuantity = parseFloat(qtyMatch[1]);
+                if (qtyMatch[2]) {
+                    parsedUnit = qtyMatch[2].toLowerCase();
+                }
+            }
+        }
+
         const newItem: GroceryItem = {
             id: randomUUID(),
             name: detectionResult.primaryPrediction,
             category: detectionResult.product?.category,
-            quantity,
-            unit: 'pcs',
+            quantity: parsedQuantity,
+            unit: parsedUnit,
             freshness: 'fresh',
             addedDate: new Date(),
             imageUrl: detectionResult.product?.imageUrl,
@@ -123,6 +140,8 @@ export default function ScanScreen() {
             confidence: detectionResult.confidence,
             isUsed: false,
         };
+
+        console.log('New item:', newItem.name, newItem.quantity, newItem.unit, 'imageUrl:', newItem.imageUrl);
 
         try {
             await addItem(newItem, 'scan');

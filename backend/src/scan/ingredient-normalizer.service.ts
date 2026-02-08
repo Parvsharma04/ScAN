@@ -207,19 +207,29 @@ export class IngredientNormalizerService {
       )
       .trim();
 
-    // Try to match the cleaned string first
+    // Try to match the cleaned string first (exact match)
     if (this.ingredientMap[cleanedBrand]) {
-      return this.ingredientMap[cleanedBrand];
+      return this.toTitleCase(this.ingredientMap[cleanedBrand]);
     }
 
-    // Try to find partial matches in the ingredient map
-    for (const [key, value] of Object.entries(this.ingredientMap)) {
-      if (cleanedBrand.includes(key) || key.includes(cleanedBrand)) {
-        return value;
+    // Try to find partial matches - prioritize LONGER keys first
+    // This ensures "peanut butter" is matched before "butter"
+    const sortedKeys = Object.keys(this.ingredientMap).sort((a, b) => b.length - a.length);
+
+    for (const key of sortedKeys) {
+      if (cleanedBrand.includes(key)) {
+        return this.toTitleCase(this.ingredientMap[key]);
       }
     }
 
-    return cleanedBrand;
+    return this.toTitleCase(cleanedBrand);
+  }
+
+  /**
+   * Convert string to Title Case (capitalize first letter of each word)
+   */
+  private toTitleCase(str: string): string {
+    return str.replace(/\b\w/g, char => char.toUpperCase());
   }
 
   /**

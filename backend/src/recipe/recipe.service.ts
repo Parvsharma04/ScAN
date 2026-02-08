@@ -14,7 +14,7 @@ export class RecipeService {
     private llmService: RecipeLLMService, // Keep for backward compatibility
     private llmAdapter: LLMAdapterService, // New adapter service
     private cacheService: RecipeCacheService,
-  ) {}
+  ) { }
 
   /**
    * Main endpoint: Generate recipes based on user's pantry
@@ -188,22 +188,42 @@ export class RecipeService {
     recipes: any[],
     availableIngredients: string[],
   ): any[] {
+    const normalizedAvailable = availableIngredients.map(ing => ing.toLowerCase().trim());
+
     return recipes
       .filter((recipe) => {
         // Validate required fields
         if (!recipe.name || !recipe.instructions) {
+          console.log(`❌ Recipe rejected (missing fields): ${recipe.name}`);
           return false;
         }
 
-        // Ensure at least 50% ingredient overlap
-        const usedCount = recipe.ingredients?.length || 0;
-        const availableCount = recipe.ingredients?.filter((ing: string) =>
-          availableIngredients.includes(ing.toLowerCase()),
-        ).length || 0;
+        // Check ingredient overlap using fuzzy matching
+        const recipeIngredients = recipe.ingredients || [];
+        const matchedCount = recipeIngredients.filter((ing: string) => {
+          const ingLower = ing.toLowerCase().trim();
+          // Check if any available ingredient contains or is contained by recipe ingredient
+          return normalizedAvailable.some(avail =>
+            avail.includes(ingLower) || ingLower.includes(avail)
+          );
+        }).length;
 
-        if (usedCount === 0) return false;
-        const coverage = availableCount / usedCount;
-        return coverage >= 0.5;
+        const usedCount = recipeIngredients.length;
+        if (usedCount === 0) {
+          console.log(`❌ Recipe rejected (no ingredients): ${recipe.name}`);
+          return false;
+        }
+
+        const coverage = matchedCount / usedCount;
+        console.log(`📊 Recipe "${recipe.name}": ${matchedCount}/${usedCount} ingredients matched (${Math.round(coverage * 100)}%)`);
+
+        // Accept recipes with at least 30% match or if we have fewer than 3 pantry items
+        if (coverage >= 0.3 || normalizedAvailable.length < 3) {
+          return true;
+        }
+
+        console.log(`❌ Recipe rejected (low coverage): ${recipe.name}`);
+        return false;
       })
       .map((recipe) => ({
         name: recipe.name,
@@ -217,8 +237,10 @@ export class RecipeService {
         ingredients: Array.isArray(recipe.ingredients) ? recipe.ingredients : [],
         missingIngredients: Array.isArray(recipe.missingIngredients)
           ? recipe.missingIngredients.filter((ing: string) =>
-              !availableIngredients.includes(ing.toLowerCase()),
-            )
+            !normalizedAvailable.some(avail =>
+              avail.includes(ing.toLowerCase()) || ing.toLowerCase().includes(avail)
+            ),
+          )
           : [],
         instructions: recipe.instructions,
         tips: Array.isArray(recipe.tips) ? recipe.tips : [],

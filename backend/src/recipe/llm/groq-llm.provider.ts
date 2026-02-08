@@ -8,7 +8,7 @@ export class GroqLLMProvider implements LLMProvider {
   private readonly GROQ_API_URL =
     'https://api.groq.com/openai/v1/chat/completions';
   private readonly apiKey: string | undefined;
-  private readonly model: string = 'mixtral-8x7b-32768'; // Fast and good for recipes
+  private readonly model: string = 'llama-3.3-70b-versatile'; // Recommended model for recipes
 
   constructor(private configService: AppConfigService) {
     this.apiKey = this.configService.groqApiKey;

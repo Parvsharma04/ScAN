@@ -202,6 +202,7 @@ export class BarcodeService {
         brand: productData.brands,
         category: productData.categories,
         quantity: productData.quantity,
+        imageUrl: productData.image_url || productData.image_front_url,
         rawData: apiResponse as unknown as Prisma.InputJsonValue, // Store entire API response
         source: 'openfoodfacts',
       });
