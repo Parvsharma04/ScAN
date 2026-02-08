@@ -11,9 +11,9 @@ import {
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
+import { randomUUID } from 'expo-crypto';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { v4 as uuidv4 } from 'uuid';
 import * as Colors from '@/theme/colors';
 import { typography } from '@/theme/typography';
 import { spacing, radius, shadows } from '@/theme/spacing';
@@ -94,7 +94,7 @@ export default function ScanScreen() {
         if (!detectionResult) return;
 
         const newItem: GroceryItem = {
-            id: uuidv4(),
+            id: randomUUID(),
             name: detectionResult.primaryPrediction,
             category: detectionResult.product?.category,
             quantity,
