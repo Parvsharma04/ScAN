@@ -1,11 +1,13 @@
-import { Body, Controller, Get, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Request, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { AuthResponseDto, LoginDto, RegisterDto } from './dtos/auth.dto';
+import { AuthResponseDto, LoginDto, RegisterDto, UpdatePreferencesDto } from './dtos/auth.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+
+import { User } from './decorators/user.decorator';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(private authService: AuthService) { }
 
   @Post('register')
   async register(@Body() dto: RegisterDto): Promise<AuthResponseDto> {
@@ -19,7 +21,17 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  async getMe(@Request() req: any) {
-    return this.authService.getMe(req.user.userId);
+  async getMe(@User('id') userId: string) {
+    return this.authService.getMe(userId);
+  }
+
+  @Patch('preferences')
+  @UseGuards(JwtAuthGuard)
+  async updatePreferences(
+    @User('id') userId: string,
+    @Body() dto: UpdatePreferencesDto,
+  ) {
+    return this.authService.updatePreferences(userId, dto);
   }
 }
+

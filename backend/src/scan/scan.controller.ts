@@ -19,10 +19,12 @@ import {
 } from './dtos/scan.dto';
 import { ScanService } from './scan.service';
 
+import { User } from '../auth/decorators/user.decorator';
+
 @Controller('scan')
 @UseGuards(JwtAuthGuard)
 export class ScanController {
-  constructor(private scanService: ScanService) {}
+  constructor(private scanService: ScanService) { }
 
   /**
    * POST /scan/barcode
@@ -30,14 +32,14 @@ export class ScanController {
    */
   @Post('barcode')
   async scanBarcode(
-    @Request() req: any,
+    @User('id') userId: string,
     @Body() dto: ScanBarcodeDto,
   ): Promise<ScanResponseDto> {
     if (!dto.barcode) {
       throw new BadRequestException('Barcode is required');
     }
 
-    return this.scanService.scanBarcode(req.user.userId, dto);
+    return this.scanService.scanBarcode(userId, dto);
   }
 
   /**
@@ -46,14 +48,14 @@ export class ScanController {
    */
   @Post('image')
   async scanImage(
-    @Request() req: any,
+    @User('id') userId: string,
     @Body() dto: ScanImageDto,
   ): Promise<ScanResponseDto> {
     if (!dto.imageBase64) {
       throw new BadRequestException('Image is required');
     }
 
-    return this.scanService.scanImage(req.user.userId, dto);
+    return this.scanService.scanImage(userId, dto);
   }
 
   /**
@@ -61,8 +63,8 @@ export class ScanController {
    * Add item to pantry (from scan or manual)
    */
   @Post('/pantry/add')
-  async addToPantry(@Request() req: any, @Body() dto: AddToPantryDto) {
-    return this.scanService.addToPantry(req.user.userId, dto);
+  async addToPantry(@User('id') userId: string, @Body() dto: AddToPantryDto) {
+    return this.scanService.addToPantry(userId, dto);
   }
 
   /**
@@ -70,8 +72,8 @@ export class ScanController {
    * Get all pantry items for user
    */
   @Get('pantry')
-  async getPantry(@Request() req: any) {
-    return this.scanService.getPantry(req.user.userId);
+  async getPantry(@User('id') userId: string) {
+    return this.scanService.getPantry(userId);
   }
 
   /**
@@ -80,7 +82,7 @@ export class ScanController {
    */
   @Patch('pantry/:id')
   async updatePantryItem(
-    @Request() req: any,
+    @User('id') userId: string,
     @Param('id') itemId: string,
     @Body() body: { quantityChange: number; action: 'consume' | 'adjust' | 'expire' },
   ) {
@@ -92,7 +94,7 @@ export class ScanController {
     }
 
     return this.scanService.updatePantryItem(
-      req.user.userId,
+      userId,
       itemId,
       body.quantityChange,
       body.action,
@@ -104,7 +106,7 @@ export class ScanController {
    * Remove item from pantry
    */
   @Delete('pantry/:id')
-  async removePantryItem(@Request() req: any, @Param('id') itemId: string) {
-    return this.scanService.removePantryItem(req.user.userId, itemId);
+  async removePantryItem(@User('id') userId: string, @Param('id') itemId: string) {
+    return this.scanService.removePantryItem(userId, itemId);
   }
 }

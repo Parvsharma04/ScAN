@@ -64,6 +64,19 @@ export default function TabsLayout() {
                 }}
             />
             <Tabs.Screen
+                name="shopping"
+                options={{
+                    title: 'Shop',
+                    tabBarIcon: ({ color, focused }) => (
+                        <Ionicons
+                            name={focused ? 'cart' : 'cart-outline'}
+                            size={24}
+                            color={color}
+                        />
+                    ),
+                }}
+            />
+            <Tabs.Screen
                 name="profile"
                 options={{
                     title: 'Profile',

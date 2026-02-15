@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppConfigModule } from '../config/config.module';
 import { DatabaseModule } from '../database/database.module';
+import { FavoriteService } from './favorite.service';
 import { GeminiLLMProvider } from './llm/gemini-llm.provider';
 import { GroqLLMProvider } from './llm/groq-llm.provider';
 import { LLMAdapterService } from './llm/llm-adapter.service';
@@ -27,8 +28,8 @@ import { ImageSearchService } from './image-search.service';
     GeminiLLMProvider,
     LLMAdapterService,
     ImageSearchService,
+    FavoriteService,
   ],
-  exports: [RecipeService, LLMAdapterService],
+  exports: [RecipeService, LLMAdapterService, FavoriteService],
 })
 export class RecipeModule { }
-

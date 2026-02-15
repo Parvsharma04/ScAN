@@ -5,6 +5,29 @@ export interface User {
     id: string;
     email: string;
     name: string;
+    diet?: string | null;
+    allergies?: string[];
+    cuisinePreference?: string[];
+    ethnicity?: string | null;
+    cookingSkill?: string | null;
+    householdSize?: number;
+    healthGoals?: string[];
+    budgetPreference?: string | null;
+    maxCookTime?: number | null;
+    onboardingComplete?: boolean;
+}
+
+export interface UserPreferences {
+    diet?: string;
+    allergies?: string[];
+    cuisinePreference?: string[];
+    ethnicity?: string;
+    cookingSkill?: string;
+    householdSize?: number;
+    healthGoals?: string[];
+    budgetPreference?: string;
+    maxCookTime?: number;
+    onboardingComplete?: boolean;
 }
 
 export interface AuthState {
@@ -21,6 +44,7 @@ export interface AuthActions {
     register: (email: string, password: string, name: string) => Promise<void>;
     logout: () => Promise<void>;
     clearError: () => void;
+    updatePreferences: (prefs: UserPreferences) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState & AuthActions>((set) => ({
@@ -106,6 +130,24 @@ export const useAuthStore = create<AuthState & AuthActions>((set) => ({
         }
     },
 
+    // Update preferences
+    updatePreferences: async (prefs: UserPreferences) => {
+        set({ isLoading: true, error: null });
+        try {
+            const updatedUser = await apiService.updatePreferences(prefs);
+            set({
+                isLoading: false,
+                user: updatedUser as unknown as User,
+            });
+        } catch (e) {
+            set({
+                isLoading: false,
+                error: e instanceof Error ? e.message : 'Failed to update preferences',
+            });
+            throw e;
+        }
+    },
+
     // Logout
     logout: async () => {
         await apiService.logout();
@@ -120,3 +162,4 @@ export const useAuthStore = create<AuthState & AuthActions>((set) => ({
     // Clear error
     clearError: () => set({ error: null }),
 }));
+

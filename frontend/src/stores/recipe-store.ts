@@ -4,6 +4,7 @@ import { Recipe, MealType, calculateAvailability } from '../types/recipe';
 
 export interface RecipeState {
     recipes: Recipe[];
+    favorites: Recipe[];
     selectedMealType: MealType | 'all';
     isLoading: boolean;
     error: string | null;
@@ -16,15 +17,19 @@ export interface RecipeActions {
         mealType?: MealType;
         dietaryRestrictions?: string[];
     }) => Promise<void>;
+    loadFavorites: () => Promise<void>;
+    toggleFavorite: (recipe: Recipe) => Promise<void>;
     setSelectedMealType: (mealType: MealType | 'all') => void;
     getRecipesByMealType: (mealType: MealType | 'all', pantryItems: string[]) => Recipe[];
     getRecommendedRecipes: (pantryItems: string[]) => Recipe[];
     getRecipeById: (id: string) => Recipe | undefined;
+    isFavorite: (id: string) => boolean;
 }
 
 export const useRecipeStore = create<RecipeState & RecipeActions>((set, get) => ({
     // Initial state - empty, will be populated from API
     recipes: [],
+    favorites: [],
     selectedMealType: 'all',
     isLoading: false,
     error: null,
@@ -46,6 +51,53 @@ export const useRecipeStore = create<RecipeState & RecipeActions>((set, get) => 
                 error: e instanceof Error ? e.message : 'Failed to generate recipes',
             });
         }
+    },
+
+    // Load favorites
+    loadFavorites: async () => {
+        // Don't set global loading since this might run in background
+        try {
+            const result = await apiService.getFavorites();
+            // result.favorites contains objects with { id, favoritedAt, recipe }
+            // We need to extract the recipe object and map it to our Recipe type
+            if (result && Array.isArray(result.favorites)) {
+                const favorites = result.favorites.map((f: any) => f.recipe);
+                set({ favorites });
+            }
+        } catch (e) {
+            console.log('Failed to load favorites:', e);
+        }
+    },
+
+    // Toggle favorite
+    toggleFavorite: async (recipe: Recipe) => {
+        const { favorites } = get();
+        const isFav = favorites.some(f => f.id === recipe.id);
+
+        // Optimistic update
+        if (isFav) {
+            set({ favorites: favorites.filter(f => f.id !== recipe.id) });
+        } else {
+            set({ favorites: [...favorites, recipe] });
+        }
+
+        try {
+            if (isFav) {
+                await apiService.removeFavorite(recipe.id);
+            } else {
+                await apiService.addFavorite(recipe.id);
+            }
+        } catch (e) {
+            console.log('Failed to toggle favorite:', e);
+            // Revert on error
+            set({ favorites });
+            // Optionally show toast/alert here
+        }
+    },
+
+    // Check if recipe is favorite
+    isFavorite: (id: string) => {
+        return get().favorites.some(f => f.id === id);
     },
 
     // Set selected meal type for filtering

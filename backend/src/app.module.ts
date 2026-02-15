@@ -7,6 +7,7 @@ import { DatabaseModule } from './database/database.module';
 import { RecipeModule } from './recipe/recipe.module';
 import { ScanModule } from './scan/scan.module';
 import { LoggerModule } from './logger/logger.module';
+import { ShoppingModule } from './shopping/shopping.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { LoggerModule } from './logger/logger.module';
     AuthModule,
     ScanModule,
     RecipeModule,
+    ShoppingModule,
     LoggerModule,
   ],
   controllers: [AppController],

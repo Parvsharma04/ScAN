@@ -6,7 +6,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../database/prisma.service';
-import { LoginDto, RegisterDto } from './dtos/auth.dto';
+import { LoginDto, RegisterDto, UpdatePreferencesDto } from './dtos/auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -58,7 +58,7 @@ export class AuthService {
       where: { email: dto.email },
     });
 
-    if (!user) {
+    if (!user || !user.password) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -93,6 +93,13 @@ export class AuthService {
         diet: true,
         allergies: true,
         cuisinePreference: true,
+        ethnicity: true,
+        cookingSkill: true,
+        householdSize: true,
+        healthGoals: true,
+        budgetPreference: true,
+        maxCookTime: true,
+        onboardingComplete: true,
       },
     });
 
@@ -102,4 +109,50 @@ export class AuthService {
 
     return user;
   }
+
+  async updatePreferences(userId: string, dto: UpdatePreferencesDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const updateData: Record<string, any> = {};
+
+    if (dto.diet !== undefined) updateData.diet = dto.diet;
+    if (dto.allergies !== undefined) updateData.allergies = dto.allergies;
+    if (dto.cuisinePreference !== undefined) updateData.cuisinePreference = dto.cuisinePreference;
+    if (dto.ethnicity !== undefined) updateData.ethnicity = dto.ethnicity;
+    if (dto.cookingSkill !== undefined) updateData.cookingSkill = dto.cookingSkill;
+    if (dto.householdSize !== undefined) updateData.householdSize = dto.householdSize;
+    if (dto.healthGoals !== undefined) updateData.healthGoals = dto.healthGoals;
+    if (dto.budgetPreference !== undefined) updateData.budgetPreference = dto.budgetPreference;
+    if (dto.maxCookTime !== undefined) updateData.maxCookTime = dto.maxCookTime;
+    if (dto.onboardingComplete !== undefined) updateData.onboardingComplete = dto.onboardingComplete;
+
+    const updatedUser = await this.prisma.user.update({
+      where: { id: userId },
+      data: updateData,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        diet: true,
+        allergies: true,
+        cuisinePreference: true,
+        ethnicity: true,
+        cookingSkill: true,
+        householdSize: true,
+        healthGoals: true,
+        budgetPreference: true,
+        maxCookTime: true,
+        onboardingComplete: true,
+      },
+    });
+
+    return updatedUser;
+  }
 }
+

@@ -207,7 +207,85 @@ class ApiService {
         });
         return result.recipes.map(recipeFromJson);
     }
+
+    // ==================== PREFERENCES ====================
+
+    async updatePreferences(prefs: {
+        diet?: string;
+        allergies?: string[];
+        cuisinePreference?: string[];
+        ethnicity?: string;
+        cookingSkill?: string;
+        householdSize?: number;
+        healthGoals?: string[];
+        budgetPreference?: string;
+        maxCookTime?: number;
+        onboardingComplete?: boolean;
+    }): Promise<Record<string, unknown>> {
+        return this.request('/auth/preferences', {
+            method: 'PATCH',
+            body: prefs,
+        });
+    }
+
+    // ==================== FAVORITES ====================
+
+    async addFavorite(recipeId: string): Promise<Record<string, unknown>> {
+        return this.request(`/recipes/${recipeId}/favorite`, {
+            method: 'POST',
+        });
+    }
+
+    async removeFavorite(recipeId: string): Promise<void> {
+        await this.request(`/recipes/${recipeId}/favorite`, {
+            method: 'DELETE',
+        });
+    }
+
+    async getFavorites(): Promise<Record<string, unknown>> {
+        return this.request('/recipes/favorites');
+    }
+
+    async shareRecipe(recipeId: string, platform?: string): Promise<Record<string, unknown>> {
+        return this.request(`/recipes/${recipeId}/share`, {
+            method: 'POST',
+            body: { platform: platform || 'link' },
+        });
+    }
+
+    // ==================== SHOPPING LIST ====================
+
+    async getShoppingList(): Promise<Record<string, unknown>> {
+        return this.request('/shopping');
+    }
+
+    async addShoppingItem(item: { name: string; quantity?: string; unit?: string; category?: string }): Promise<Record<string, unknown>> {
+        return this.request('/shopping/items', {
+            method: 'POST',
+            body: item,
+        });
+    }
+
+    async updateShoppingItem(itemId: string, item: { name?: string; quantity?: string; unit?: string; checked?: boolean; category?: string }): Promise<Record<string, unknown>> {
+        return this.request(`/shopping/items/${itemId}`, {
+            method: 'PATCH',
+            body: item,
+        });
+    }
+
+    async removeShoppingItem(itemId: string): Promise<void> {
+        await this.request(`/shopping/items/${itemId}`, {
+            method: 'DELETE',
+        });
+    }
+
+    async clearCheckedShoppingItems(): Promise<void> {
+        await this.request('/shopping/items?checked=true', {
+            method: 'DELETE',
+        });
+    }
 }
 
 // Singleton instance
 export const apiService = new ApiService();
+

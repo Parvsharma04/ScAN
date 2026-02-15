@@ -21,7 +21,8 @@ async function bootstrap() {
       'http://localhost:8081', // Expo Web
       'http://localhost:19006', // Expo Web (alternative)
       'http://localhost:3000', // React default
-      'http://192.168.1.61:8081', // Expo Web on LAN
+      'http://192.168.1.61:8081', // Expo Web on LAN (old)
+      'http://192.168.1.40:8081', // Expo Web on LAN (current)
     ],
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',

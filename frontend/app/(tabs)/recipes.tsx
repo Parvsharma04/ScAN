@@ -31,41 +31,82 @@ import {
     getAvailableIngredients,
     getIngredientDisplayText,
 } from '@/types/recipe';
+import { useShoppingStore } from '@/stores/shopping-store';
 
 type TabType = MealType | 'all';
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - spacing.lg * 2 - spacing.md) / 2;
 
-const TABS: { id: TabType; label: string; icon: string }[] = [
+const TABS: { id: TabType | 'favorites'; label: string; icon: string }[] = [
     { id: 'all', label: 'All', icon: 'grid-outline' },
-    ...MEAL_TYPES,
+    { id: 'favorites', label: 'Favorites', icon: 'heart-outline' },
+    ...MEAL_TYPES.map(type => ({ ...type, id: type.id as TabType })),
 ];
 
 export default function RecipesScreen() {
     const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
-    const [activeTab, setActiveTab] = useState<TabType>('all');
+    const [activeTab, setActiveTab] = useState<TabType | 'favorites'>('all');
+    const [addingToShop, setAddingToShop] = useState(false);
 
     const {
         recipes,
+        favorites,
         isLoading,
         generateRecipes,
         getRecipesByMealType,
+        loadFavorites,
+        toggleFavorite,
+        isFavorite,
     } = useRecipeStore();
     const { items: pantryItems } = usePantryStore();
+    const { addItems } = useShoppingStore();
     const { colors } = useThemeStore();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     const pantryNames = pantryItems.map((i) => i.name);
-    const filteredRecipes = getRecipesByMealType(activeTab, pantryNames);
+
+    // Filter recipes based on active tab
+    const filteredRecipes = useMemo(() => {
+        if (activeTab === 'favorites') {
+            return favorites;
+        }
+        return getRecipesByMealType(activeTab as MealType | 'all', pantryNames);
+    }, [activeTab, favorites, getRecipesByMealType, pantryNames]);
+
     const hasPantryItems = pantryItems.length > 0;
+
+    const handleAddToShoppingList = async () => {
+        if (!selectedRecipe) return;
+        const missing = getMissingIngredients(selectedRecipe, pantryNames);
+        if (missing.length === 0) return;
+
+        setAddingToShop(true);
+        try {
+            await addItems(missing.map(m => ({
+                name: m.name,
+                quantity: String(m.quantity),
+                unit: m.unit,
+                category: 'Recipe Ingredients'
+            })));
+        } catch (error) {
+            console.error('Failed to add items to shopping list', error);
+        } finally {
+            setAddingToShop(false);
+        }
+    };
 
     useEffect(() => {
         generateRecipes({ ethnicity: 'indian' });
+        loadFavorites();
     }, []);
 
     const handleRefresh = useCallback(() => {
-        generateRecipes({ ethnicity: 'indian' });
-    }, [generateRecipes]);
+        if (activeTab === 'favorites') {
+            loadFavorites();
+        } else {
+            generateRecipes({ ethnicity: 'indian' });
+        }
+    }, [generateRecipes, loadFavorites, activeTab]);
 
     const getAvailabilityColor = (percentage: number) => {
         if (percentage >= 80) return colors.success;
@@ -73,7 +114,8 @@ export default function RecipesScreen() {
         return colors.error;
     };
 
-    const getMealTypeLabel = (mealType: MealType): string => {
+    const getMealTypeLabel = (mealType: string): string => {
+        if (!mealType) return '';
         return mealType.charAt(0).toUpperCase() + mealType.slice(1);
     };
 
@@ -90,7 +132,7 @@ export default function RecipesScreen() {
                         <TouchableOpacity
                             key={tab.id}
                             style={[styles.tab, isActive && styles.tabActive]}
-                            onPress={() => setActiveTab(tab.id)}
+                            onPress={() => setActiveTab(tab.id as TabType | 'favorites')}
                             activeOpacity={0.7}
                         >
                             <Ionicons
@@ -113,6 +155,7 @@ export default function RecipesScreen() {
         const availabilityColor = getAvailabilityColor(availability);
         const missingCount = getMissingIngredients(item, pantryNames).length;
         const isLeftCard = index % 2 === 0;
+        const isFav = isFavorite(item.id);
 
         return (
             <TouchableOpacity
@@ -136,6 +179,19 @@ export default function RecipesScreen() {
                         <Ionicons name="time-outline" size={12} color="#fff" />
                         <Text style={styles.timeText}>{getTotalTime(item)} min</Text>
                     </View>
+                    <TouchableOpacity
+                        style={styles.favButton}
+                        onPress={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(item);
+                        }}
+                    >
+                        <Ionicons
+                            name={isFav ? "heart" : "heart-outline"}
+                            size={18}
+                            color={isFav ? colors.error : "#fff"}
+                        />
+                    </TouchableOpacity>
                 </View>
 
                 <View style={styles.recipeContent}>
@@ -177,6 +233,7 @@ export default function RecipesScreen() {
         const available = getAvailableIngredients(selectedRecipe, pantryNames);
         const availability = calculateAvailability(selectedRecipe, pantryNames);
         const availabilityColor = getAvailabilityColor(availability);
+        const isFav = isFavorite(selectedRecipe.id);
 
         return (
             <Modal
@@ -194,7 +251,16 @@ export default function RecipesScreen() {
                             <Ionicons name="close" size={24} color={colors.textPrimary} />
                         </TouchableOpacity>
                         <Text style={styles.modalHeaderTitle}>Recipe</Text>
-                        <View style={{ width: 40 }} />
+                        <TouchableOpacity
+                            style={styles.closeButton}
+                            onPress={() => toggleFavorite(selectedRecipe)}
+                        >
+                            <Ionicons
+                                name={isFav ? "heart" : "heart-outline"}
+                                size={24}
+                                color={isFav ? colors.error : colors.textPrimary}
+                            />
+                        </TouchableOpacity>
                     </View>
 
                     <ScrollView
@@ -293,6 +359,21 @@ export default function RecipesScreen() {
                                             {missing.length > 2 ? ` (+${missing.length - 2} more)` : ''}, you could make this!
                                         </Text>
                                     </View>
+
+                                    <TouchableOpacity
+                                        style={styles.addToShopButton}
+                                        onPress={handleAddToShoppingList}
+                                        disabled={addingToShop}
+                                    >
+                                        {addingToShop ? (
+                                            <ActivityIndicator size="small" color={colors.primary} />
+                                        ) : (
+                                            <>
+                                                <Ionicons name="cart-outline" size={20} color={colors.primary} />
+                                                <Text style={styles.addToShopText}>Add Missing to Shopping List</Text>
+                                            </>
+                                        )}
+                                    </TouchableOpacity>
                                 </View>
                             )}
 
@@ -318,11 +399,15 @@ export default function RecipesScreen() {
             <View style={styles.emptyIconBg}>
                 <Ionicons name="restaurant-outline" size={48} color={colors.primary} />
             </View>
-            <Text style={styles.emptyTitle}>No Recipes Found</Text>
+            <Text style={styles.emptyTitle}>
+                {activeTab === 'favorites' ? 'No Favorites Yet' : 'No Recipes Found'}
+            </Text>
             <Text style={styles.emptySubtitle}>
-                {activeTab === 'all'
-                    ? 'Pull down to discover recipes'
-                    : `No ${activeTab} recipes available`}
+                {activeTab === 'favorites'
+                    ? 'Heart recipes you like to save them here!'
+                    : activeTab === 'all'
+                        ? 'Pull down to discover recipes'
+                        : `No ${activeTab} recipes available`}
             </Text>
         </View>
     );
@@ -332,9 +417,11 @@ export default function RecipesScreen() {
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Recipes</Text>
                 <Text style={styles.headerSubtitle}>
-                    {hasPantryItems
-                        ? `${recipes.length} recipes based on your pantry`
-                        : 'Discover new recipes to try'}
+                    {activeTab === 'favorites'
+                        ? `${filteredRecipes.length} saved recipes`
+                        : hasPantryItems
+                            ? `${filteredRecipes.length} recipes based on your pantry`
+                            : 'Discover new recipes to try'}
                 </Text>
             </View>
 
@@ -343,7 +430,7 @@ export default function RecipesScreen() {
             {isLoading ? (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color={colors.primary} />
-                    <Text style={styles.loadingText}>Finding recipes...</Text>
+                    <Text style={styles.loadingText}>Loading recipes...</Text>
                 </View>
             ) : (
                 <FlatList
@@ -469,6 +556,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontSize: 11,
         fontWeight: '600',
         color: '#fff',
+    },
+    favButton: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     recipeContent: {
         padding: spacing.sm,
@@ -746,4 +844,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         flex: 1,
         lineHeight: 22,
     },
+    addToShopButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.primary,
+        borderRadius: radius.md,
+        padding: spacing.md,
+        marginTop: spacing.md,
+    },
+    addToShopText: {
+        ...typography.labelMedium,
+        color: colors.primary,
+    },
 });
+

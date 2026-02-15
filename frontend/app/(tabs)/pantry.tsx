@@ -223,20 +223,7 @@ export default function PantryScreen() {
                         </View>
                     </View>
 
-                    {/* Actions */}
-                    <View style={styles.actionsContainer}>
-                        <TouchableOpacity
-                            style={styles.useButton}
-                            onPress={() => handleUseItem(item)}
-                        >
-                            <LinearGradient
-                                colors={[colors.success, '#10B981']}
-                                style={styles.useButtonGradient}
-                            >
-                                <Ionicons name="checkmark" size={20} color="white" />
-                            </LinearGradient>
-                        </TouchableOpacity>
-                    </View>
+
                 </TouchableOpacity>
             </Animated.View>
         );
@@ -535,7 +522,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     itemDetails: {
         flex: 1,
         paddingVertical: spacing.md,
-        paddingHorizontal: spacing.md,
+        paddingHorizontal: spacing.lg, // Increased from md for better balance
+        justifyContent: 'center',
+        gap: 4,
     },
     itemName: {
         ...typography.labelLarge,
@@ -585,9 +574,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     freshnessText: {
         ...typography.labelSmall,
         fontWeight: '500',
-    },
-    actionsContainer: {
-        paddingRight: spacing.md,
     },
     useButton: {
         overflow: 'hidden',

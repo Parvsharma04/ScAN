@@ -34,16 +34,30 @@ model ProductCache {
 model User {
   id                String   @id @default(cuid())
   email             String   @unique
-  password          String
+  password          String?  // Made optional for Google-only users
+  googleId          String?  @unique
+  avatar            String?
   name              String?
   diet              String? // vegan, vegetarian, non-veg
   allergies         Json     @default("[]") // stored as JSON array
   cuisinePreference Json     @default("[]") // stored as JSON array
+
+  // Onboarding preference fields
+  ethnicity          String?  // "indian", "asian", "western", etc.
+  cookingSkill       String?  // "beginner", "intermediate", "advanced"
+  householdSize      Int      @default(1)
+  healthGoals        Json     @default("[]") // ["weight-loss", "muscle-gain"]
+  budgetPreference   String?  // "budget", "moderate", "premium"
+  maxCookTime        Int?     // max cooking time in minutes
+  onboardingComplete Boolean  @default(false)
+
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  pantryItems PantryItem[]
-  pantryLogs  PantryLog[]
+  pantryItems     PantryItem[]
+  pantryLogs      PantryLog[]
+  recipeFavorites RecipeFavorite[]
+  shoppingList    ShoppingList?
 
   @@map("users")
 }
@@ -132,6 +146,8 @@ model RecipeCache {
   hitCount               Int      @default(0) // how many times this recipe was returned
   mealType               String? // "breakfast", "lunch", "dinner", "snacks", "beverages"
 
+  favorites RecipeFavorite[]
+
   @@index([cuisine])
   @@index([difficulty])
   @@index([tags])
@@ -171,4 +187,60 @@ model IngredientMaster {
 
   @@index([category])
   @@map("ingredient_master")
+}
+
+// Recipe Favorites & Sharing
+
+model RecipeFavorite {
+  id        String      @id @default(cuid())
+  userId    String
+  recipeId  String
+  recipe    RecipeCache @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@unique([userId, recipeId])
+  @@index([userId])
+  @@map("recipe_favorites")
+}
+
+model RecipeShare {
+  id          String    @id @default(cuid())
+  recipeId    String
+  sharedBy    String
+  shareToken  String    @unique
+  platform    String?   // "whatsapp", "instagram", "link"
+  clickCount  Int       @default(0)
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime?
+
+  @@index([recipeId])
+  @@map("recipe_shares")
+}
+
+model ShoppingList {
+  id        String         @id @default(cuid())
+  userId    String         @unique
+  user      User           @relation(fields: [userId], references: [id])
+  items     ShoppingItem[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  
+  @@map("shopping_lists")
+}
+
+model ShoppingItem {
+  id             String       @id @default(cuid())
+  listId         String
+  list           ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  name           String
+  quantity       String?
+  unit           String?
+  checked        Boolean      @default(false)
+  category       String?
+  
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@map("shopping_items")
 }

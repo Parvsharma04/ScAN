@@ -110,7 +110,7 @@ Must be directly parsable with JSON.parse().
   "recipes": [
     {
       "name": "Recipe Name",
-      "description": "Brief 1-line description",
+      "description": "Engaging 2-3 sentence description. Make it sound delicious and appetizing.",
       "prepTime": 10,
       "cookTime": 20,
       "servings": 2,
@@ -118,8 +118,8 @@ Must be directly parsable with JSON.parse().
       "mealType": "breakfast|lunch|dinner|snacks|beverages",
       "ingredients": ["all", "ingredients", "needed"],
       "missingIngredients": ["items", "user", "needs", "to", "buy"],
-      "instructions": "1. Step one. 2. Step two. 3. Step three.",
-      "tips": ["Helpful tip"],
+      "instructions": "1. First detailed step... 2. Second step... ... 6. Serving suggestion. (Provide 5-8 detailed steps minimum)",
+      "tips": ["Tip 1", "Tip 2", "Tip 3"],
       "vegetarian": true,
       "vegan": false,
       "glutenFree": false
@@ -131,14 +131,15 @@ Must be directly parsable with JSON.parse().
 EXAMPLES FOR PEANUT BUTTER:
 
 If user only has "peanut butter", good recipes would be:
-- PB&J Sandwich (missingIngredients: ["bread", "jelly or jam"])
-- Peanut Butter Banana Toast (missingIngredients: ["bread", "banana", "honey"])
+- PB&J Sandwich (description: "A classic comfort food...", instructions: "Spread generous amount...", missingIngredients: ["bread", "jelly or jam"])
+- Peanut Butter Banana Toast (description: "Crispy toast topped with...", missingIngredients: ["bread", "banana", "honey"])
 - Peanut Butter Smoothie (missingIngredients: ["banana", "milk", "honey"])
 - Thai Peanut Noodles (missingIngredients: ["noodles", "soy sauce", "garlic", "vegetables"])
 
 BAD examples (DO NOT DO THIS):
 - "PB Parantha" or "PB Idli" - too niche/regional
 - Marking recipe as 100% possible when it clearly needs bread, milk, etc.
+- Short/boring descriptions like "Good sandwich."
 
 Now generate the ${this.RECIPE_COUNT} recipes:
 `;
