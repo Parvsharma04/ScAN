@@ -4,7 +4,6 @@
 
 **Scan your food. See what to use first. Cook it. Buy what's missing.**
 
-[![CI](https://github.com/Parvsharma04/ScAN/actions/workflows/ci.yml/badge.svg)](https://github.com/Parvsharma04/ScAN/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Parvsharma04/ScAN?label=download)](https://github.com/Parvsharma04/ScAN/releases/latest)
 
 <img src="docs/screenshots/pantry.png" width="200" alt="Pantry" />
