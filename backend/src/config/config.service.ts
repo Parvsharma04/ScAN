@@ -1,123 +1,88 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService as NestConfigService } from '@nestjs/config';
 
+/** Typed access to environment variables, with sensible defaults. */
 @Injectable()
 export class AppConfigService {
-  constructor(private nestConfigService: NestConfigService) { }
+  private readonly logger = new Logger('Config');
 
-  // Server
+  constructor(private readonly env: NestConfigService) {}
+
   get port(): number {
-    return this.nestConfigService.get<number>('PORT', 3000);
+    return Number(this.env.get<string>('PORT', '3000'));
   }
 
   get nodeEnv(): string {
-    return this.nestConfigService.get<string>('NODE_ENV', 'development');
+    return this.env.get<string>('NODE_ENV', 'development');
   }
 
-  // Database
-  get databaseUrl(): string {
-    return this.nestConfigService.get<string>('DATABASE_URL', 'file:./dev.db');
-  }
-
-  // JWT
-  get jwtSecret(): string {
-    const secret = this.nestConfigService.get<string>('JWT_SECRET');
-    if (!secret) {
-      throw new Error(
-        'JWT_SECRET is not configured. Please set it in .env file',
-      );
-    }
-    return secret;
-  }
-
-  get jwtExpiresIn(): string {
-    return this.nestConfigService.get<string>('JWT_EXPIRES_IN', '24h');
-  }
-
-  // Google Vision API
-  get googleVisionApiKey(): string | undefined {
-    return this.nestConfigService.get<string>('GOOGLE_VISION_API_KEY');
-  }
-
-  // Gemini LLM
-  get geminiApiKey(): string | undefined {
-    return this.nestConfigService.get<string>('GEMINI_API_KEY');
-  }
-
-  // Groq LLM
-  get groqApiKey(): string | undefined {
-    return this.nestConfigService.get<string>('GROQ_API_KEY');
-  }
-
-  // Pexels API (for images)
-  get pexelsApiKey(): string | undefined {
-    return this.nestConfigService.get<string>('PEXELS_API_KEY');
-  }
-
-  // Image Provider (pixels, unsplash, etc - currently only pexels implemented)
-  get imageProvider(): string {
-    return this.nestConfigService.get<string>('IMAGE_PROVIDER', 'pexels');
-  }
-
-  // LLM Provider Selection (groq, gemini)
-  get llmProvider(): string {
-    return this.nestConfigService.get<string>('LLM_PROVIDER', 'groq');
-  }
-
-  // OpenFoodFacts
-  get openFoodFactsApiUrl(): string {
-    return this.nestConfigService.get<string>(
-      'OPEN_FOOD_FACTS_API_URL',
-      'https://world.openfoodfacts.org/api/v0',
-    );
-  }
-
-  // Feature Flags
-  get enableRecipeGeneration(): boolean {
-    return this.nestConfigService.get<boolean>(
-      'ENABLE_RECIPE_GENERATION',
-      true,
-    );
-  }
-
-  // Logging
-  get logLevel(): string {
-    return this.nestConfigService.get<string>('LOG_LEVEL', 'info');
-  }
-
-  // Is Production
   get isProduction(): boolean {
     return this.nodeEnv === 'production';
   }
 
-  // Is Development
-  get isDevelopment(): boolean {
-    return this.nodeEnv === 'development';
+  get jwtSecret(): string {
+    const secret = this.env.get<string>('JWT_SECRET');
+    if (!secret)
+      throw new Error('JWT_SECRET is not set. Add it to backend/.env');
+    return secret;
   }
 
-  // Validate that critical configs are set
+  get jwtExpiresIn(): string {
+    return this.env.get<string>('JWT_EXPIRES_IN', '30d');
+  }
+
+  /** Comma-separated list of allowed web origins. Empty means "allow all". */
+  get corsOrigins(): string[] {
+    return (this.env.get<string>('CORS_ORIGINS') ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+  }
+
+  get llmProvider(): string {
+    return this.env.get<string>('LLM_PROVIDER', 'groq');
+  }
+
+  get groqApiKey(): string | undefined {
+    return this.env.get<string>('GROQ_API_KEY') || undefined;
+  }
+
+  get groqModel(): string {
+    return this.env.get<string>('GROQ_MODEL', 'openai/gpt-oss-120b');
+  }
+
+  get geminiApiKey(): string | undefined {
+    return this.env.get<string>('GEMINI_API_KEY') || undefined;
+  }
+
+  get geminiModel(): string {
+    return this.env.get<string>('GEMINI_MODEL', 'gemini-2.5-flash');
+  }
+
+  get pexelsApiKey(): string | undefined {
+    return this.env.get<string>('PEXELS_API_KEY') || undefined;
+  }
+
+  get openFoodFactsApiUrl(): string {
+    return this.env.get<string>(
+      'OPEN_FOOD_FACTS_API_URL',
+      'https://world.openfoodfacts.org/api/v2',
+    );
+  }
+
+  /** Fails fast on missing required settings and warns about optional ones. */
   validateConfig(): void {
-    const requiredConfigs = ['JWT_SECRET'];
-
-    if (this.enableRecipeGeneration && !this.geminiApiKey && !this.groqApiKey) {
-      console.warn(
-        '⚠️ WARNING: Neither GROQ_API_KEY nor GEMINI_API_KEY is set. Recipe generation will fail.',
-      );
-    }
-
-    if (!this.googleVisionApiKey) {
-      console.warn(
-        '⚠️ WARNING: GOOGLE_VISION_API_KEY is not set. Image scanning will fail.',
-      );
-    }
-
-    for (const config of requiredConfigs) {
-      const value = this.nestConfigService.get<string>(config);
-      if (!value) {
+    for (const key of ['JWT_SECRET', 'DATABASE_URL']) {
+      if (!this.env.get<string>(key)) {
         throw new Error(
-          `Critical configuration missing: ${config}. Please set it in .env file`,
+          `${key} is not set. Copy backend/.env.example to backend/.env and fill it in.`,
         );
       }
+    }
+    if (!this.groqApiKey && !this.geminiApiKey) {
+      this.logger.warn(
+        'No GROQ_API_KEY or GEMINI_API_KEY set: recipe suggestions will fail.',
+      );
     }
   }
 }

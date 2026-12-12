@@ -1,24 +1,31 @@
 import {
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsEmail,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
+  Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+import { ALLERGENS, CUISINES, DIETS } from '../../common/preferences';
 
 export class RegisterDto {
   @IsEmail()
   email: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
+  @MaxLength(128)
   password: string;
 
-  @IsString()
   @IsOptional()
+  @IsString()
+  @MaxLength(80)
   name?: string;
 }
 
@@ -33,55 +40,50 @@ export class LoginDto {
 export class UpdatePreferencesDto {
   @IsOptional()
   @IsString()
+  @MaxLength(80)
+  name?: string;
+
+  @IsOptional()
+  @IsIn(DIETS)
   diet?: string;
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @ArrayUnique()
+  @IsIn(ALLERGENS, { each: true })
   allergies?: string[];
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @ArrayUnique()
+  @IsIn(CUISINES, { each: true })
   cuisinePreference?: string[];
 
   @IsOptional()
-  @IsString()
-  ethnicity?: string;
-
-  @IsOptional()
-  @IsString()
-  cookingSkill?: string;
-
-  @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(20)
   householdSize?: number;
-
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  healthGoals?: string[];
-
-  @IsOptional()
-  @IsString()
-  budgetPreference?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  maxCookTime?: number;
 
   @IsOptional()
   @IsBoolean()
   onboardingComplete?: boolean;
 }
 
-export class AuthResponseDto {
+/** What the app sees about the signed-in user. */
+export interface PublicUser {
+  id: string;
+  email: string | null;
+  name: string | null;
+  isGuest: boolean;
+  diet: string | null;
+  allergies: string[];
+  cuisinePreference: string[];
+  householdSize: number;
+  onboardingComplete: boolean;
+}
+
+export interface AuthResponse {
   token: string;
-  user: {
-    id: string;
-    email: string;
-    name: string | null;
-  };
+  user: PublicUser;
 }

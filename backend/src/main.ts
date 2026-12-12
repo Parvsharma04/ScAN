@@ -1,12 +1,13 @@
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { AppConfigService } from './config/config.service';
 
-async function bootstrap() {
+async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  const config = app.get(AppConfigService);
+  config.validateConfig();
 
-  // Enable validation pipes
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -15,29 +16,16 @@ async function bootstrap() {
     }),
   );
 
-  // Enable CORS with specific options
-  app.enableCors({
-    origin: [
-      'http://localhost:8081', // Expo Web
-      'http://localhost:19006', // Expo Web (alternative)
-      'http://localhost:3000', // React default
-      'http://192.168.1.61:8081', // Expo Web on LAN (old)
-      'http://192.168.1.40:8081', // Expo Web on LAN (current)
-    ],
-    credentials: true,
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    allowedHeaders: 'Content-Type, Accept, Authorization',
-  });
+  // Native apps don't send an Origin header, so CORS only matters for the web build.
+  const origins = config.corsOrigins;
+  app.enableCors({ origin: origins.length > 0 ? origins : true });
+  app.enableShutdownHooks();
 
-  // Get config service
-  const configService = app.get(AppConfigService);
-
-  // Validate critical configurations
-  configService.validateConfig();
-
-  const port = configService.port;
-  await app.listen(port);
-  console.log(`✅ Application is running on: http://localhost:${port}`);
-  console.log(`📝 Environment: ${configService.nodeEnv}`);
+  await app.listen(config.port, '0.0.0.0');
+  Logger.log(
+    `ScAN API listening on port ${config.port} (${config.nodeEnv})`,
+    'Bootstrap',
+  );
 }
-bootstrap();
+
+void bootstrap();

@@ -1,71 +1,26 @@
-import { View, Text, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import { Redirect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useAuthStore } from '@/stores/auth-store';
-import { useThemeStore } from '@/stores/theme-store';
-import { typography } from '@/theme/typography';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo } from 'react';
-import { ThemeColors } from '@/theme/types';
+import { useMe } from '@/api/auth';
+import { Button, ErrorState, LoadingState, Screen } from '@/components';
+import { errorMessage } from '@/api/client';
+import { useSession } from '@/stores/session';
 
+/** Decides where to start: onboarding for new people, the pantry for everyone else. */
 export default function Index() {
-    const { isAuthenticated, isLoading, isInitialized } = useAuthStore();
-    const { colors } = useThemeStore();
+  const ready = useSession((s) => s.ready);
+  const token = useSession((s) => s.token);
+  const me = useMe();
 
-    // Create styles with dynamic colors
-    const styles = useMemo(() => createStyles(colors), [colors]);
-
-    console.log('[Index] Auth State:', { isAuthenticated, isLoading, isInitialized });
-
-    // Show splash screen while checking auth
-    if (isLoading || !isInitialized) {
-        console.log('[Index] Showing splash screen');
-        return (
-            <View style={styles.container}>
-                <LinearGradient
-                    colors={colors.primaryGradient}
-                    style={styles.gradient}
-                >
-                    <View style={styles.content}>
-                        <Ionicons name="qr-code-outline" size={80} color="white" />
-                        <Text style={styles.title}>ScAN</Text>
-                        <ActivityIndicator color="white" size="small" style={styles.loader} />
-                    </View>
-                </LinearGradient>
-            </View>
-        );
-    }
-
-    // Redirect based on auth state
-    if (isAuthenticated) {
-        console.log('[Index] Redirecting to tabs');
-        return <Redirect href="/(tabs)/scan" />;
-    }
-
-    console.log('[Index] Redirecting to login');
-    return <Redirect href="/login" />;
+  if (!ready) return <LoadingState />;
+  if (!token) return <Redirect href="/onboarding" />;
+  if (me.isPending) return <LoadingState />;
+  if (me.isError) {
+    return (
+      <Screen scroll={false}>
+        <ErrorState message={errorMessage(me.error)} onRetry={() => void me.refetch()} />
+        <Button label="Sign out" variant="ghost" onPress={() => void useSession.getState().signOut()} />
+      </Screen>
+    );
+  }
+  if (!me.data.onboardingComplete) return <Redirect href="/onboarding" />;
+  return <Redirect href="/pantry" />;
 }
-
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    gradient: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    content: {
-        alignItems: 'center',
-    },
-    title: {
-        ...typography.h1,
-        color: 'white',
-        fontSize: 36,
-        letterSpacing: 2,
-        marginTop: 24,
-    },
-    loader: {
-        marginTop: 32,
-    },
-});

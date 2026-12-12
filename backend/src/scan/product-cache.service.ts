@@ -1,132 +1,61 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Prisma, ProductCache } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
-import { Prisma } from '@prisma/client';
 
-interface CachedProduct {
+export interface ProductCacheInput {
   barcode: string;
   productName: string;
-  brand: string | null;
-  category: string | null;
-  quantity: string | null;
-  imageUrl: string | null;
-  rawData: Record<string, unknown> | null;
-}
-
-interface ProductCacheInput {
-  barcode: string;
-  productName: string;
-  brand?: string;
-  category?: string;
-  quantity?: string;
-  imageUrl?: string;
+  brand?: string | null;
+  category?: string | null;
+  quantity?: string | null;
+  imageUrl?: string | null;
   rawData?: Prisma.InputJsonValue;
-  source?: string;
 }
 
+/** Remembers barcode lookups so repeat scans are instant and don't hit external APIs. */
 @Injectable()
 export class ProductCacheService {
-  constructor(private readonly prisma: PrismaService) { }
+  private readonly logger = new Logger('ProductCache');
 
-  /**
-   * Look up a product by barcode in the cache
-   * Returns null if not found
-   */
-  async getByBarcode(barcode: string): Promise<CachedProduct | null> {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async get(barcode: string): Promise<ProductCache | null> {
     try {
       const cached = await this.prisma.productCache.findUnique({
         where: { barcode },
       });
-
-      if (!cached) {
-        console.log(`[ProductCache] Cache MISS for barcode: ${barcode}`);
-        return null;
+      if (cached) {
+        await this.prisma.productCache.update({
+          where: { barcode },
+          data: { hitCount: { increment: 1 } },
+        });
       }
-
-      // Increment hit count
-      await this.prisma.productCache.update({
-        where: { barcode },
-        data: { hitCount: { increment: 1 } },
-      });
-
-      console.log(
-        `[ProductCache] Cache HIT for barcode: ${barcode} -> ${cached.productName}`,
-      );
-
-      return {
-        barcode: cached.barcode,
-        productName: cached.productName,
-        brand: cached.brand,
-        category: cached.category,
-        quantity: cached.quantity,
-        imageUrl: cached.imageUrl,
-        rawData: cached.rawData as Record<string, unknown> | null,
-      };
+      return cached;
     } catch (error) {
-      console.error('[ProductCache] Error fetching from cache:', error);
+      this.logger.error(`Cache read failed: ${(error as Error).message}`);
       return null;
     }
   }
 
-  /**
-   * Store a product in the cache
-   */
-  async cacheProduct(input: ProductCacheInput): Promise<void> {
+  async save(input: ProductCacheInput): Promise<void> {
+    const data = {
+      productName: input.productName,
+      brand: input.brand ?? null,
+      category: input.category ?? null,
+      quantity: input.quantity ?? null,
+      imageUrl: input.imageUrl ?? null,
+      rawData: input.rawData ?? Prisma.JsonNull,
+      source: 'openfoodfacts',
+    };
     try {
       await this.prisma.productCache.upsert({
         where: { barcode: input.barcode },
-        update: {
-          productName: input.productName,
-          brand: input.brand ?? null,
-          category: input.category ?? null,
-          quantity: input.quantity ?? null,
-          imageUrl: input.imageUrl ?? null,
-          rawData: input.rawData ?? Prisma.JsonNull,
-          source: input.source ?? 'openfoodfacts',
-          updatedAt: new Date(),
-        },
-        create: {
-          barcode: input.barcode,
-          productName: input.productName,
-          brand: input.brand ?? null,
-          category: input.category ?? null,
-          quantity: input.quantity ?? null,
-          imageUrl: input.imageUrl ?? null,
-          rawData: input.rawData ?? Prisma.JsonNull,
-          source: input.source ?? 'openfoodfacts',
-          hitCount: 0,
-        },
+        update: data,
+        create: { barcode: input.barcode, ...data },
       });
-
-      console.log(
-        `[ProductCache] Cached product: ${input.barcode} -> ${input.productName}`,
-      );
     } catch (error) {
-      console.error('[ProductCache] Error caching product:', error);
-      // Don't throw - caching failure shouldn't break the flow
-    }
-  }
-
-  /**
-   * Get cache statistics
-   */
-  async getStats(): Promise<{
-    totalEntries: number;
-    topProducts: { barcode: string; productName: string; hitCount: number }[];
-  }> {
-    try {
-      const [totalEntries, topProducts] = await Promise.all([
-        this.prisma.productCache.count(),
-        this.prisma.productCache.findMany({
-          select: { barcode: true, productName: true, hitCount: true },
-          orderBy: { hitCount: 'desc' },
-          take: 10,
-        }),
-      ]);
-
-      return { totalEntries, topProducts };
-    } catch (error) {
-      console.error('[ProductCache] Error getting stats:', error);
-      return { totalEntries: 0, topProducts: [] };
+      // Caching is an optimisation; a failure here must not break scanning.
+      this.logger.error(`Cache write failed: ${(error as Error).message}`);
     }
   }
 }

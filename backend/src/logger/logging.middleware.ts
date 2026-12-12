@@ -1,25 +1,18 @@
-import { Injectable, NestMiddleware, Logger } from '@nestjs/common';
-import { Request, Response, NextFunction } from 'express';
+import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
+import { NextFunction, Request, Response } from 'express';
 
+/** Logs one line per request. Bodies are never logged: they can hold passwords. */
 @Injectable()
 export class LoggingMiddleware implements NestMiddleware {
-    private readonly logger = new Logger('HTTP');
+  private readonly logger = new Logger('HTTP');
 
-    use(req: Request, res: Response, next: NextFunction) {
-        const { method, originalUrl, body, query, params } = req;
-        const userAgent = req.get('user-agent') || '';
-        const start = Date.now();
-
-        res.on('finish', () => {
-            const { statusCode } = res;
-            const duration = Date.now() - start;
-            const contentLength = res.get('content-length');
-
-            this.logger.log(
-                `${method} ${originalUrl} ${statusCode} ${contentLength} - ${duration}ms - ${userAgent} \nBody: ${JSON.stringify(body)} \nQuery: ${JSON.stringify(query)} \nParams: ${JSON.stringify(params)}`
-            );
-        });
-
-        next();
-    }
+  use(req: Request, res: Response, next: NextFunction): void {
+    const start = Date.now();
+    res.on('finish', () => {
+      this.logger.log(
+        `${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - start}ms`,
+      );
+    });
+    next();
+  }
 }

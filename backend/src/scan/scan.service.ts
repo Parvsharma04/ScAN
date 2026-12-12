@@ -1,387 +1,165 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import axios from 'axios';
+import { AppConfigService } from '../config/config.service';
 import { PrismaService } from '../database/prisma.service';
-import { BarcodeService } from './barcode.service';
-import { AddToPantryDto, ScanBarcodeDto, ScanImageDto } from './dtos/scan.dto';
-import { ImageService } from './image.service';
-import { IngredientNormalizerService } from './ingredient-normalizer.service';
+import { ScanResponse } from './dtos/scan.dto';
+import { parsePackageQuantity, suggestIngredientName } from './ingredient-name';
+import { ProductCacheService } from './product-cache.service';
+import { ProductNameService } from './product-name.service';
+
+interface OpenFoodFactsProduct {
+  product_name?: string;
+  product_name_en?: string;
+  generic_name?: string;
+  brands?: string;
+  categories?: string;
+  quantity?: string;
+  image_front_small_url?: string;
+  image_url?: string;
+}
+
+const NOT_FOUND_MESSAGE =
+  "We don't know this barcode yet. Type the name instead.";
 
 @Injectable()
 export class ScanService {
+  private readonly logger = new Logger('Scan');
+
   constructor(
-    private barcodeService: BarcodeService,
-    private imageService: ImageService,
-    private normalizer: IngredientNormalizerService,
-    private prisma: PrismaService,
-  ) { }
+    private readonly config: AppConfigService,
+    private readonly prisma: PrismaService,
+    private readonly cache: ProductCacheService,
+    private readonly names: ProductNameService,
+  ) {}
 
-  /**
-   * Process barcode scan
-   */
-  async scanBarcode(userId: string, dto: ScanBarcodeDto): Promise<{
-    success: boolean;
-    ingredient: {
-      name: string;
-      quantity: number;
-      unit: string;
-      confidence: number;
-    } | null;
-    product?: {
-      name: string;
-      brand?: string;
-      category?: string;
-      imageUrl?: string;
-      quantity?: string;
-      source: string;
-    };
-    raw_detection?: Record<string, any>;
-    error?: string;
-  }> {
-    // If manual ingredient provided, use that instead
-    if (dto.manualIngredient) {
-      const normalized = this.normalizer.parseProductString(
-        dto.manualIngredient,
+  /** Looks up a barcode: our cache first, then Open Food Facts. */
+  async scanBarcode(userId: string, barcode: string): Promise<ScanResponse> {
+    const cached = await this.cache.get(barcode);
+    if (cached) {
+      const result = this.buildResponse(
+        cached.productName,
+        cached.brand,
+        cached.imageUrl,
+        cached.quantity,
       );
+      await this.log(userId, barcode, result);
+      return result;
+    }
 
-      if (!this.normalizer.isValidIngredient(normalized.name)) {
-        throw new BadRequestException('Invalid ingredient name');
-      }
-
-      await this.logScan(userId, 'barcode', dto.barcode, normalized.name, 1);
-
-      return {
-        success: true,
-        ingredient: {
-          name: normalized.name,
-          quantity: normalized.quantity,
-          unit: normalized.unit,
-          confidence: 1.0,
+    let product: OpenFoodFactsProduct | undefined;
+    try {
+      const response = await axios.get<{
+        status: number;
+        product?: OpenFoodFactsProduct;
+      }>(`${this.config.openFoodFactsApiUrl}/product/${barcode}.json`, {
+        timeout: 8_000,
+        params: {
+          fields:
+            'product_name,product_name_en,generic_name,brands,categories,quantity,image_front_small_url,image_url',
         },
-      };
-    }
-
-    // Otherwise, use barcode service
-    const result = await this.barcodeService.scanBarcode(dto.barcode);
-
-    if (result.success && result.ingredient) {
-      await this.logScan(
-        userId,
-        'barcode',
-        dto.barcode,
-        result.ingredient.name,
-        result.ingredient.confidence,
-      );
-
-      return {
-        success: true,
-        ingredient: result.ingredient,
-        product: result.product,
-        raw_detection: result.raw_detection,
-      };
-    } else {
-      await this.logScan(userId, 'barcode', dto.barcode, null, 0, result.error);
-      return {
-        success: false,
-        ingredient: null,
-        error: result.error,
-      };
-    }
-  }
-
-  /**
-   * Process image scan
-   */
-  async scanImage(userId: string, dto: ScanImageDto): Promise<{
-    success: boolean;
-    ingredient: {
-      name: string;
-      quantity: number;
-      unit: string;
-      confidence: number;
-    } | null;
-    raw_detection?: Record<string, any>;
-    error?: string;
-  }> {
-    // If manual ingredient provided, use that instead
-    if (dto.manualIngredient) {
-      const normalized = this.normalizer.parseProductString(
-        dto.manualIngredient,
-      );
-
-      if (!this.normalizer.isValidIngredient(normalized.name)) {
-        throw new BadRequestException('Invalid ingredient name');
-      }
-
-      await this.logScan(userId, 'image', 'manual-override', normalized.name, 1);
-
-      return {
-        success: true,
-        ingredient: {
-          name: normalized.name,
-          quantity: normalized.quantity,
-          unit: normalized.unit,
-          confidence: 1.0,
+        // Open Food Facts asks every app to identify itself.
+        headers: {
+          'User-Agent': 'ScAN/1.0 (https://github.com/Parvsharma04/ScAN)',
         },
-      };
-    }
-
-    // Otherwise, use image service
-    const result = await this.imageService.scanImage(dto.imageBase64);
-
-    if (result.success && result.ingredient) {
-      await this.logScan(
-        userId,
-        'image',
-        dto.imageBase64.substring(0, 50),
-        result.ingredient.name,
-        result.ingredient.confidence,
+        validateStatus: (status) => status < 500,
+      });
+      product = response.data?.status === 1 ? response.data.product : undefined;
+    } catch (error) {
+      this.logger.warn(
+        `Open Food Facts lookup failed: ${(error as Error).message}`,
       );
-
-      return {
-        success: true,
-        ingredient: result.ingredient,
-        raw_detection: result.raw_detection,
+      const result: ScanResponse = {
+        found: false,
+        suggestion: null,
+        product: null,
+        message:
+          "We couldn't reach the product database. Check your connection, or type the name instead.",
       };
-    } else {
-      await this.logScan(
-        userId,
-        'image',
-        dto.imageBase64.substring(0, 50),
-        null,
-        0,
-        result.error,
-      );
-      return {
-        success: false,
-        ingredient: null,
-        error: result.error,
+      await this.log(userId, barcode, result, 'lookup failed');
+      return result;
+    }
+
+    const rawName =
+      product?.product_name_en ||
+      product?.product_name ||
+      product?.generic_name;
+    if (!product || !rawName?.trim()) {
+      const result: ScanResponse = {
+        found: false,
+        suggestion: null,
+        product: null,
+        message: NOT_FOUND_MESSAGE,
       };
-    }
-  }
-
-  /**
-   * Add scanned item to user's pantry
-   */
-  async addToPantry(userId: string, dto: AddToPantryDto) {
-    // Validate ingredient
-    if (!this.normalizer.isValidIngredient(dto.ingredientName)) {
-      throw new BadRequestException('Invalid ingredient name');
+      await this.log(userId, barcode, result, 'not found');
+      return result;
     }
 
-    // Validate quantity
-    if (dto.quantity <= 0) {
-      throw new BadRequestException('Quantity must be positive');
-    }
-
-    // Normalize ingredient name
-    const normalizedName = this.normalizer.normalizeIngredientName(
-      dto.ingredientName,
+    const brand = product.brands?.split(',')[0]?.trim() || null;
+    const productName = await this.names.cleanName(
+      rawName,
+      brand,
+      product.categories,
     );
-    const normalizedUnit = this.normalizer.normalizeUnit(dto.unit);
+    const imageUrl = product.image_front_small_url || product.image_url || null;
 
-    // Check if ingredient already exists in pantry
-    const existing = await this.prisma.pantryItem.findUnique({
-      where: {
-        userId_ingredientName: {
-          userId,
-          ingredientName: normalizedName,
-        },
-      },
+    await this.cache.save({
+      barcode,
+      productName,
+      brand,
+      category: product.categories ?? null,
+      quantity: product.quantity ?? null,
+      imageUrl,
+      rawData: product as Prisma.InputJsonValue,
     });
 
-    let pantryItem;
+    const result = this.buildResponse(
+      productName,
+      brand,
+      imageUrl,
+      product.quantity,
+    );
+    await this.log(userId, barcode, result);
+    return result;
+  }
 
-    if (existing) {
-      // Update existing item: add quantity
-      pantryItem = await this.prisma.pantryItem.update({
-        where: { id: existing.id },
-        data: {
-          quantity: existing.quantity + dto.quantity,
-          updatedAt: new Date(),
-          // Update expiry only if provided and newer
-          ...(dto.expiryDate && {
-            expiryDate: new Date(dto.expiryDate),
-          }),
-          // Update product metadata if provided
-          ...(dto.barcode && { barcode: dto.barcode }),
-          ...(dto.brand && { brand: dto.brand }),
-          ...(dto.imageUrl && { imageUrl: dto.imageUrl }),
-        },
-      });
-    } else {
-      // Create new pantry item
-      pantryItem = await this.prisma.pantryItem.create({
-        data: {
-          userId,
-          ingredientName: normalizedName,
-          quantity: dto.quantity,
-          unit: normalizedUnit,
-          expiryDate: dto.expiryDate ? new Date(dto.expiryDate) : null,
-          source: dto.source,
-          confidence: dto.confidence || 0.8,
-          barcode: dto.barcode,
-          brand: dto.brand,
-          imageUrl: dto.imageUrl,
-        },
-      });
-    }
-
-    // Create pantry log entry
-    await this.prisma.pantryLog.create({
-      data: {
-        userId,
-        pantryItemId: pantryItem.id,
-        action: 'add',
-        quantityChange: dto.quantity,
-        reason: `Added via ${dto.source}`,
-      },
-    });
-
+  private buildResponse(
+    productName: string,
+    brand: string | null,
+    imageUrl: string | null,
+    packageQuantity?: string | null,
+  ): ScanResponse {
     return {
-      success: true,
-      pantryItem: {
-        id: pantryItem.id,
-        ingredientName: pantryItem.ingredientName,
-        quantity: pantryItem.quantity,
-        unit: pantryItem.unit,
-        expiryDate: pantryItem.expiryDate,
-        source: pantryItem.source,
-        barcode: pantryItem.barcode,
-        brand: pantryItem.brand,
-        imageUrl: pantryItem.imageUrl,
+      found: true,
+      suggestion: {
+        name: suggestIngredientName(productName),
+        ...parsePackageQuantity(packageQuantity),
       },
+      product: { name: productName, brand, imageUrl },
     };
   }
 
-  /**
-   * Get user's pantry items
-   */
-  async getPantry(userId: string) {
-    const items = await this.prisma.pantryItem.findMany({
-      where: { userId },
-      orderBy: { updatedAt: 'desc' },
-      select: {
-        id: true,
-        ingredientName: true,
-        quantity: true,
-        unit: true,
-        expiryDate: true,
-        source: true,
-        barcode: true,
-        brand: true,
-        imageUrl: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-
-    return items;
-  }
-
-  /**
-   * Update pantry item quantity (consume, adjust)
-   */
-  async updatePantryItem(
+  /** Records each scan for debugging. Failures here are ignored. */
+  private async log(
     userId: string,
-    itemId: string,
-    quantityChange: number,
-    action: 'consume' | 'adjust' | 'expire',
-  ) {
-    const item = await this.prisma.pantryItem.findUnique({
-      where: { id: itemId },
-    });
-
-    if (!item || item.userId !== userId) {
-      throw new BadRequestException('Item not found or unauthorized');
-    }
-
-    const newQuantity = item.quantity + quantityChange;
-
-    if (newQuantity < 0) {
-      throw new BadRequestException(
-        'Quantity cannot be negative. Please remove the item instead.',
-      );
-    }
-
-    // Update item
-    const updated = await this.prisma.pantryItem.update({
-      where: { id: itemId },
-      data: {
-        quantity: newQuantity,
-        updatedAt: new Date(),
-      },
-    });
-
-    // Log the action
-    await this.prisma.pantryLog.create({
-      data: {
-        userId,
-        pantryItemId: itemId,
-        action,
-        quantityChange,
-      },
-    });
-
-    return {
-      success: true,
-      item: updated,
-    };
-  }
-
-  /**
-   * Remove item from pantry
-   */
-  async removePantryItem(userId: string, itemId: string) {
-    const item = await this.prisma.pantryItem.findUnique({
-      where: { id: itemId },
-    });
-
-    if (!item || item.userId !== userId) {
-      throw new BadRequestException('Item not found or unauthorized');
-    }
-
-    await this.prisma.pantryItem.delete({
-      where: { id: itemId },
-    });
-
-    // Log removal
-    await this.prisma.pantryLog.create({
-      data: {
-        userId,
-        pantryItemId: itemId,
-        action: 'expire', // treat deletion as expiry
-        quantityChange: -item.quantity,
-      },
-    });
-
-    return { success: true };
-  }
-
-  /**
-   * Log scan attempt (for analytics and debugging)
-   */
-  private async logScan(
-    userId: string,
-    scanType: string,
-    rawInput: string,
-    detectedItem: string | null,
-    confidence: number,
+    barcode: string,
+    result: ScanResponse,
     error?: string,
-  ) {
+  ): Promise<void> {
     try {
       await this.prisma.scanLog.create({
         data: {
           userId,
-          scanType,
-          rawInput: rawInput.substring(0, 500), // Truncate for storage
-          detectedItem,
-          confidence,
-          success: !!detectedItem,
+          scanType: 'barcode',
+          rawInput: barcode,
+          detectedItem: result.product?.name ?? null,
+          normalized: result.suggestion?.name ?? null,
+          success: result.found,
           error,
         },
       });
-    } catch (err) {
-      console.error('Failed to log scan:', err);
-      // Non-critical, don't throw
+    } catch (e) {
+      this.logger.warn(`Scan log failed: ${(e as Error).message}`);
     }
   }
 }

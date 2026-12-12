@@ -1,272 +1,114 @@
-import { useState, useMemo } from 'react';
-import {
-    View,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    StyleSheet,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    ActivityIndicator,
-    Alert,
-} from 'react-native';
-import { Link, router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useAuthStore } from '@/stores/auth-store';
-import { useThemeStore } from '@/stores/theme-store';
-import { typography } from '@/theme/typography';
-import { spacing, radius } from '@/theme/spacing';
-import { ThemeColors } from '@/theme/types';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { authApi } from '@/api/auth';
+import { errorMessage } from '@/api/client';
+import { AppText, Button, Screen, TextField } from '@/components';
+import { useSession } from '@/stores/session';
+import { spacing } from '@/theme';
 
-export default function LoginScreen() {
-    const [email, setEmail] = useState<string>('');
-    const [password, setPassword] = useState<string>('');
-    const [showPassword, setShowPassword] = useState<boolean>(false);
+/**
+ * Sign in, or create an account.
+ * A guest who creates an account keeps everything they've added.
+ */
+export default function Login() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const user = useSession((s) => s.user);
+  const isGuest = !!user?.isGuest;
+  const [mode, setMode] = useState<'signin' | 'register'>(params.mode === 'register' ? 'register' : 'signin');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-    const { login, isLoading, error, clearError } = useAuthStore();
-    const { colors, toggleTheme, mode } = useThemeStore();
+  const registering = mode === 'register';
 
-    const styles = useMemo(() => createStyles(colors), [colors]);
+  const submit = async (): Promise<void> => {
+    setError(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Enter a valid email address.');
+    if (registering && password.length < 8) return setError('Use at least 8 characters for your password.');
+    if (!password) return setError('Enter your password.');
 
-    const handleLogin = async () => {
-        if (!email.trim() || !password.trim()) {
-            Alert.alert('Error', 'Please enter email and password');
-            return;
-        }
+    setBusy(true);
+    try {
+      const body = { email: email.trim().toLowerCase(), password, ...(name.trim() ? { name: name.trim() } : {}) };
+      const result = registering
+        ? isGuest
+          ? await authApi.upgrade(body)
+          : await authApi.register(body)
+        : await authApi.login(body);
+      queryClient.clear();
+      await useSession.getState().setSession(result.token, result.user);
+      router.replace(result.user.onboardingComplete ? '/pantry' : '/onboarding');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-        try {
-            await login(email.trim(), password);
-            router.replace('/(tabs)/scan');
-        } catch (e) {
-            // Error is handled by store
-        }
-    };
-
-    return (
-        <View style={styles.container}>
-            <LinearGradient
-                colors={colors.primaryGradient}
-                style={styles.gradient}
-            >
-                <KeyboardAvoidingView
-                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                    style={styles.keyboardView}
-                >
-                    <ScrollView
-                        contentContainerStyle={styles.scrollContent}
-                        keyboardShouldPersistTaps="handled"
-                    >
-                        {/* Theme Toggle (Temporary for testing) */}
-                        {/* Logo */}
-                        <View style={styles.logoContainer}>
-                            <Ionicons name="qr-code-outline" size={64} color="white" />
-                            <Text style={styles.logoText}>ScAN</Text>
-                            <Text style={styles.tagline}>Smart Grocery Scanner</Text>
-                        </View>
-
-                        {/* Form Card */}
-                        <View style={styles.card}>
-                            <Text style={styles.title}>Welcome Back</Text>
-                            <Text style={styles.subtitle}>Sign in to continue</Text>
-
-                            {error && (
-                                <View style={styles.errorContainer}>
-                                    <Text style={styles.errorText}>{error}</Text>
-                                    <TouchableOpacity onPress={clearError}>
-                                        <Ionicons name="close" size={20} color={colors.error} />
-                                    </TouchableOpacity>
-                                </View>
-                            )}
-
-                            {/* Email Input */}
-                            <View style={styles.inputContainer}>
-                                <Ionicons name="mail-outline" size={20} color={colors.textTertiary} />
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="Email"
-                                    placeholderTextColor={colors.textTertiary}
-                                    value={email}
-                                    onChangeText={setEmail}
-                                    keyboardType="email-address"
-                                    autoCapitalize="none"
-                                    autoComplete="email"
-                                />
-                            </View>
-
-                            {/* Password Input */}
-                            <View style={styles.inputContainer}>
-                                <Ionicons name="lock-closed-outline" size={20} color={colors.textTertiary} />
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="Password"
-                                    placeholderTextColor={colors.textTertiary}
-                                    value={password}
-                                    onChangeText={setPassword}
-                                    secureTextEntry={!showPassword}
-                                    autoCapitalize="none"
-                                    autoComplete="password"
-                                />
-                                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                                    <Ionicons
-                                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                                        size={20}
-                                        color={colors.textTertiary}
-                                    />
-                                </TouchableOpacity>
-                            </View>
-
-                            {/* Login Button */}
-                            <TouchableOpacity
-                                style={[styles.button, isLoading && styles.buttonDisabled]}
-                                onPress={handleLogin}
-                                disabled={isLoading}
-                            >
-                                {isLoading ? (
-                                    <ActivityIndicator color="white" />
-                                ) : (
-                                    <Text style={styles.buttonText}>Sign In</Text>
-                                )}
-                            </TouchableOpacity>
-
-                            {/* Register Link */}
-                            <View style={styles.registerContainer}>
-                                <Text style={styles.registerText}>Don't have an account? </Text>
-                                <Link href="/register" asChild>
-                                    <TouchableOpacity>
-                                        <Text style={styles.registerLink}>Sign Up</Text>
-                                    </TouchableOpacity>
-                                </Link>
-                            </View>
-                        </View>
-                    </ScrollView>
-                </KeyboardAvoidingView>
-            </LinearGradient>
-        </View>
-    );
+  return (
+    <Screen
+      title={registering ? 'Create account' : 'Sign in'}
+      edges={[]}
+      footer={
+        <>
+          <Button label={registering ? 'Create account' : 'Sign in'} loading={busy} onPress={() => void submit()} />
+          <Button
+            label={registering ? 'I already have an account' : 'Create an account instead'}
+            variant="ghost"
+            onPress={() => {
+              setError(null);
+              setMode(registering ? 'signin' : 'register');
+            }}
+          />
+        </>
+      }
+    >
+      <View style={styles.body}>
+        {registering && isGuest ? (
+          <AppText color="muted">Your pantry, recipes and list stay with you, and you can sign in on any phone.</AppText>
+        ) : null}
+        {!registering && isGuest ? (
+          <AppText color="muted">
+            Signing in to another account replaces what you've added as a guest on this phone.
+          </AppText>
+        ) : null}
+        {registering ? (
+          <TextField label="Name (optional)" value={name} onChangeText={setName} autoComplete="name" />
+        ) : null}
+        <TextField
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+        />
+        <TextField
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete={registering ? 'new-password' : 'current-password'}
+          textContentType={registering ? 'newPassword' : 'password'}
+          onSubmitEditing={() => void submit()}
+        />
+        {error ? (
+          <AppText color="danger" accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+      </View>
+    </Screen>
+  );
 }
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    gradient: {
-        flex: 1,
-    },
-    keyboardView: {
-        flex: 1,
-    },
-    scrollContent: {
-        flexGrow: 1,
-        justifyContent: 'center',
-        padding: spacing.lg,
-    },
-    themeToggle: {
-        position: 'absolute',
-        top: 60,
-        right: spacing.lg,
-        zIndex: 10,
-        padding: spacing.sm,
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        borderRadius: radius.full,
-    },
-    logoContainer: {
-        alignItems: 'center',
-        marginBottom: spacing.xl,
-    },
-    logoText: {
-        ...typography.h1,
-        color: 'white',
-        fontSize: 40,
-        letterSpacing: 2,
-        marginTop: spacing.md,
-    },
-    tagline: {
-        ...typography.bodyMedium,
-        color: 'rgba(255,255,255,0.8)',
-        marginTop: spacing.xs,
-    },
-    card: {
-        backgroundColor: colors.surface,
-        borderRadius: radius.xl,
-        padding: spacing.xl,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 12,
-        elevation: 8,
-    },
-    title: {
-        ...typography.h2,
-        textAlign: 'center',
-        marginBottom: spacing.xs,
-        color: colors.textPrimary,
-    },
-    subtitle: {
-        ...typography.bodyMedium,
-        color: colors.textSecondary,
-        textAlign: 'center',
-        marginBottom: spacing.lg,
-    },
-    errorContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: `${colors.error}15`,
-        padding: spacing.md,
-        borderRadius: radius.md,
-        marginBottom: spacing.md,
-    },
-    errorText: {
-        ...typography.bodySmall,
-        color: colors.error,
-        flex: 1,
-        marginRight: spacing.sm,
-    },
-    inputContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: colors.cardBackground,
-        borderRadius: radius.md,
-        paddingHorizontal: spacing.md,
-        marginBottom: spacing.md,
-        height: 52,
-        borderWidth: 1,
-        borderColor: colors.borderLight,
-    },
-    input: {
-        flex: 1,
-        ...typography.bodyMedium,
-        marginLeft: spacing.sm,
-        color: colors.textPrimary,
-    },
-    button: {
-        backgroundColor: colors.primary,
-        borderRadius: radius.md,
-        height: 52,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginTop: spacing.md,
-    },
-    buttonDisabled: {
-        opacity: 0.7,
-    },
-    buttonText: {
-        ...typography.labelLarge,
-        color: colors.textInverse,
-    },
-    registerContainer: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        marginTop: spacing.lg,
-    },
-    registerText: {
-        ...typography.bodyMedium,
-        color: colors.textSecondary,
-    },
-    registerLink: {
-        ...typography.labelLarge,
-        color: colors.primary,
-    },
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: spacing.lg, gap: spacing.lg },
 });

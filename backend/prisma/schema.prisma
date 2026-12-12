@@ -7,8 +7,8 @@ datasource db {
 }
 
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 // Product Cache - stores barcode lookups to avoid repeated API/LLM calls
@@ -34,7 +34,8 @@ model ProductCache {
 model User {
   id                String   @id @default(cuid())
   email             String   @unique
-  password          String?  // Made optional for Google-only users
+  password          String? // null for guest accounts
+  isGuest           Boolean  @default(false) // "try before you sign up" accounts
   googleId          String?  @unique
   avatar            String?
   name              String?
@@ -43,7 +44,6 @@ model User {
   cuisinePreference Json     @default("[]") // stored as JSON array
 
   // Onboarding preference fields
-  ethnicity          String?  // "indian", "asian", "western", etc.
   cookingSkill       String?  // "beginner", "intermediate", "advanced"
   householdSize      Int      @default(1)
   healthGoals        Json     @default("[]") // ["weight-loss", "muscle-gain"]
@@ -189,7 +189,7 @@ model IngredientMaster {
   @@map("ingredient_master")
 }
 
-// Recipe Favorites & Sharing
+// Recipe Favorites
 
 model RecipeFavorite {
   id        String      @id @default(cuid())
@@ -204,24 +204,10 @@ model RecipeFavorite {
   @@map("recipe_favorites")
 }
 
-model RecipeShare {
-  id          String    @id @default(cuid())
-  recipeId    String
-  sharedBy    String
-  shareToken  String    @unique
-  platform    String?   // "whatsapp", "instagram", "link"
-  clickCount  Int       @default(0)
-  createdAt   DateTime  @default(now())
-  expiresAt   DateTime?
-
-  @@index([recipeId])
-  @@map("recipe_shares")
-}
-
 model ShoppingList {
   id        String         @id @default(cuid())
   userId    String         @unique
-  user      User           @relation(fields: [userId], references: [id])
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   items     ShoppingItem[]
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
@@ -242,5 +228,6 @@ model ShoppingItem {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  @@index([listId])
   @@map("shopping_items")
 }

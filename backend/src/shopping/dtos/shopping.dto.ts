@@ -1,40 +1,59 @@
-import { IsString, IsOptional, IsBoolean, IsNumber } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class AddShoppingItemDto {
-    @IsString()
-    name: string;
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name: string;
 
-    @IsString()
-    @IsOptional()
-    quantity?: string;
+  /** Free text like "2", "500 g" or "1 dozen". */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  quantity?: string;
+}
 
-    @IsString()
-    @IsOptional()
-    unit?: string;
-
-    @IsString()
-    @IsOptional()
-    category?: string;
+export class AddShoppingItemsDto {
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  names: string[];
 }
 
 export class UpdateShoppingItemDto {
-    @IsString()
-    @IsOptional()
-    name?: string;
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name?: string;
 
-    @IsString()
-    @IsOptional()
-    quantity?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  quantity?: string;
 
-    @IsString()
-    @IsOptional()
-    unit?: string;
+  @IsOptional()
+  @IsBoolean()
+  checked?: boolean;
+}
 
-    @IsBoolean()
-    @IsOptional()
-    checked?: boolean;
+export interface ShoppingItemResponse {
+  id: string;
+  name: string;
+  quantity: string | null;
+  checked: boolean;
+  createdAt: Date;
+}
 
-    @IsString()
-    @IsOptional()
-    category?: string;
+export interface ShoppingListResponse {
+  items: ShoppingItemResponse[];
 }

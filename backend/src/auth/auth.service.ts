@@ -1,158 +1,164 @@
 import {
-  BadRequestException,
+  ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma.service';
-import { LoginDto, RegisterDto, UpdatePreferencesDto } from './dtos/auth.dto';
+import {
+  AuthResponse,
+  LoginDto,
+  PublicUser,
+  RegisterDto,
+  UpdatePreferencesDto,
+} from './dtos/auth.dto';
+
+const GUEST_EMAIL_DOMAIN = '@guest.scan.local';
+
+/** Turns a JSON column into a string array, ignoring anything unexpected. */
+function toStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === 'string')
+    : [];
+}
 
 @Injectable()
 export class AuthService {
   constructor(
-    private prisma: PrismaService,
-    private jwtService: JwtService,
-  ) { }
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+  ) {}
 
-  async register(dto: RegisterDto) {
-    // Check if user already exists
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+  /** Strips private fields (password, internal guest email) before sending a user to the app. */
+  toPublicUser(user: User): PublicUser {
+    return {
+      id: user.id,
+      email: user.isGuest ? null : user.email,
+      name: user.name,
+      isGuest: user.isGuest,
+      diet: user.diet,
+      allergies: toStringArray(user.allergies),
+      cuisinePreference: toStringArray(user.cuisinePreference),
+      householdSize: user.householdSize,
+      onboardingComplete: user.onboardingComplete,
+    };
+  }
 
-    if (existingUser) {
-      throw new BadRequestException('User with this email already exists');
+  private respond(user: User): AuthResponse {
+    return {
+      token: this.jwt.sign({ sub: user.id }),
+      user: this.toPublicUser(user),
+    };
+  }
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
+  async register(dto: RegisterDto): Promise<AuthResponse> {
+    const email = this.normalizeEmail(dto.email);
+    if (await this.prisma.user.findUnique({ where: { email } })) {
+      throw new ConflictException(
+        'An account with this email already exists. Try signing in.',
+      );
     }
-
-    // Hash password
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
-
-    // Create user
     const user = await this.prisma.user.create({
       data: {
-        email: dto.email,
-        password: hashedPassword,
-        name: dto.name || null,
+        email,
+        password: await bcrypt.hash(dto.password, 10),
+        name: dto.name?.trim() || null,
       },
     });
-
-    // Generate JWT
-    const token = this.jwtService.sign({
-      sub: user.id,
-      email: user.email,
-    });
-
-    return {
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-      },
-    };
+    return this.respond(user);
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto): Promise<AuthResponse> {
     const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+      where: { email: this.normalizeEmail(dto.email) },
     });
-
-    if (!user || !user.password) {
-      throw new UnauthorizedException('Invalid credentials');
+    if (
+      !user?.password ||
+      !(await bcrypt.compare(dto.password, user.password))
+    ) {
+      throw new UnauthorizedException('Email or password is wrong.');
     }
-
-    const passwordMatch = await bcrypt.compare(dto.password, user.password);
-
-    if (!passwordMatch) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const token = this.jwtService.sign({
-      sub: user.id,
-      email: user.email,
-    });
-
-    return {
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-      },
-    };
+    return this.respond(user);
   }
 
-  async getMe(userId: string) {
-    const user = await this.prisma.user.findUnique({
+  /** Creates an anonymous account so people can try the app before signing up. */
+  async createGuest(): Promise<AuthResponse> {
+    const user = await this.prisma.user.create({
+      data: { email: `${randomUUID()}${GUEST_EMAIL_DOMAIN}`, isGuest: true },
+    });
+    return this.respond(user);
+  }
+
+  /** Turns a guest account into a real one, keeping the pantry, favorites and list. */
+  async upgradeGuest(userId: string, dto: RegisterDto): Promise<AuthResponse> {
+    const user = await this.findUser(userId);
+    if (!user.isGuest) {
+      throw new ConflictException('This account already has an email.');
+    }
+    const email = this.normalizeEmail(dto.email);
+    if (await this.prisma.user.findUnique({ where: { email } })) {
+      throw new ConflictException(
+        'An account with this email already exists. Try signing in.',
+      );
+    }
+    const updated = await this.prisma.user.update({
       where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        diet: true,
-        allergies: true,
-        cuisinePreference: true,
-        ethnicity: true,
-        cookingSkill: true,
-        householdSize: true,
-        healthGoals: true,
-        budgetPreference: true,
-        maxCookTime: true,
-        onboardingComplete: true,
+      data: {
+        email,
+        password: await bcrypt.hash(dto.password, 10),
+        name: dto.name?.trim() || user.name,
+        isGuest: false,
       },
     });
+    return this.respond(updated);
+  }
 
-    if (!user) {
-      throw new UnauthorizedException('User not found');
-    }
+  async getMe(userId: string): Promise<PublicUser> {
+    return this.toPublicUser(await this.findUser(userId));
+  }
 
+  async updatePreferences(
+    userId: string,
+    dto: UpdatePreferencesDto,
+  ): Promise<PublicUser> {
+    await this.findUser(userId);
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        name: dto.name,
+        diet: dto.diet,
+        allergies: dto.allergies,
+        cuisinePreference: dto.cuisinePreference,
+        householdSize: dto.householdSize,
+        onboardingComplete: dto.onboardingComplete,
+      },
+    });
+    return this.toPublicUser(updated);
+  }
+
+  /** Deletes the account and everything that belongs to it. */
+  async deleteAccount(userId: string): Promise<{ deleted: true }> {
+    await this.findUser(userId);
+    // These tables store userId without a foreign key, so clean them up by hand.
+    await this.prisma.$transaction([
+      this.prisma.scanLog.deleteMany({ where: { userId } }),
+      this.prisma.recipeRequest.deleteMany({ where: { userId } }),
+      this.prisma.user.delete({ where: { id: userId } }),
+    ]);
+    return { deleted: true };
+  }
+
+  private async findUser(userId: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Account not found.');
     return user;
   }
-
-  async updatePreferences(userId: string, dto: UpdatePreferencesDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      throw new UnauthorizedException('User not found');
-    }
-
-    const updateData: Record<string, any> = {};
-
-    if (dto.diet !== undefined) updateData.diet = dto.diet;
-    if (dto.allergies !== undefined) updateData.allergies = dto.allergies;
-    if (dto.cuisinePreference !== undefined) updateData.cuisinePreference = dto.cuisinePreference;
-    if (dto.ethnicity !== undefined) updateData.ethnicity = dto.ethnicity;
-    if (dto.cookingSkill !== undefined) updateData.cookingSkill = dto.cookingSkill;
-    if (dto.householdSize !== undefined) updateData.householdSize = dto.householdSize;
-    if (dto.healthGoals !== undefined) updateData.healthGoals = dto.healthGoals;
-    if (dto.budgetPreference !== undefined) updateData.budgetPreference = dto.budgetPreference;
-    if (dto.maxCookTime !== undefined) updateData.maxCookTime = dto.maxCookTime;
-    if (dto.onboardingComplete !== undefined) updateData.onboardingComplete = dto.onboardingComplete;
-
-    const updatedUser = await this.prisma.user.update({
-      where: { id: userId },
-      data: updateData,
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        diet: true,
-        allergies: true,
-        cuisinePreference: true,
-        ethnicity: true,
-        cookingSkill: true,
-        householdSize: true,
-        healthGoals: true,
-        budgetPreference: true,
-        maxCookTime: true,
-        onboardingComplete: true,
-      },
-    });
-
-    return updatedUser;
-  }
 }
-

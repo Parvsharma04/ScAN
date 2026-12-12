@@ -1,42 +1,76 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Query } from '@nestjs/common';
-import { ShoppingListService } from './shopping.service';
-import { AddShoppingItemDto, UpdateShoppingItemDto } from './dtos/shopping.dto';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { User } from '../auth/decorators/user.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import {
+  AddShoppingItemDto,
+  AddShoppingItemsDto,
+  ShoppingItemResponse,
+  ShoppingListResponse,
+  UpdateShoppingItemDto,
+} from './dtos/shopping.dto';
+import { ShoppingListService } from './shopping.service';
 
 @Controller('shopping')
 @UseGuards(JwtAuthGuard)
 export class ShoppingListController {
-    constructor(private readonly shoppingService: ShoppingListService) { }
+  constructor(private readonly shopping: ShoppingListService) {}
 
-    @Get()
-    getShoppingList(@User('id') userId: string) {
-        return this.shoppingService.getShoppingList(userId);
-    }
+  @Get()
+  list(@User('id') userId: string): Promise<ShoppingListResponse> {
+    return this.shopping.list(userId);
+  }
 
-    @Post('items')
-    addItem(@User('id') userId: string, @Body() dto: AddShoppingItemDto) {
-        return this.shoppingService.addItem(userId, dto);
-    }
+  @Post('items')
+  add(
+    @User('id') userId: string,
+    @Body() dto: AddShoppingItemDto,
+  ): Promise<ShoppingItemResponse> {
+    return this.shopping.add(userId, dto);
+  }
 
-    @Patch('items/:id')
-    updateItem(
-        @User('id') userId: string,
-        @Param('id') itemId: string,
-        @Body() dto: UpdateShoppingItemDto,
-    ) {
-        return this.shoppingService.updateItem(userId, itemId, dto);
-    }
+  @Post('items/bulk')
+  addMany(
+    @User('id') userId: string,
+    @Body() dto: AddShoppingItemsDto,
+  ): Promise<ShoppingListResponse> {
+    return this.shopping.addMany(userId, dto.names);
+  }
 
-    @Delete('items/:id')
-    removeItem(@User('id') userId: string, @Param('id') itemId: string) {
-        return this.shoppingService.removeItem(userId, itemId);
-    }
+  @Patch('items/:id')
+  update(
+    @User('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateShoppingItemDto,
+  ): Promise<ShoppingItemResponse> {
+    return this.shopping.update(userId, id, dto);
+  }
 
-    @Delete('items')
-    clearCheckedItems(@User('id') userId: string, @Query('checked') checked: string) {
-        if (checked === 'true') {
-            return this.shoppingService.clearCheckedItems(userId);
-        }
-    }
+  @Delete('items/:id')
+  remove(
+    @User('id') userId: string,
+    @Param('id') id: string,
+  ): Promise<ShoppingItemResponse> {
+    return this.shopping.remove(userId, id);
+  }
+
+  @Delete('checked')
+  clearChecked(@User('id') userId: string): Promise<{ removed: number }> {
+    return this.shopping.clearChecked(userId);
+  }
+
+  @Post('checked/to-pantry')
+  @HttpCode(200)
+  moveCheckedToPantry(@User('id') userId: string): Promise<{ moved: number }> {
+    return this.shopping.moveCheckedToPantry(userId);
+  }
 }

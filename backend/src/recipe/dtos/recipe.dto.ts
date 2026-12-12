@@ -1,48 +1,50 @@
-import { IsArray, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional } from 'class-validator';
 
-export class GenerateRecipeDto {
-  @IsOptional()
-  @IsString()
-  dishType?: string; // "curry", "rice", "bread", "salad", etc.
+export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 
+export class GenerateRecipesDto {
   @IsOptional()
-  @IsString()
-  ethnicity?: string; // "indian", "italian", "thai", "mexican", etc.
+  @IsIn(MEAL_TYPES)
+  mealType?: string;
 
+  /** Skip the cache and ask for fresh ideas. */
   @IsOptional()
-  @IsString()
-  mealType?: string; // "breakfast", "lunch", "dinner", "snacks", "beverages"
-
-  @IsOptional()
-  @IsArray()
-  dietaryRestrictions?: any[]; // "vegetarian", "vegan", "gluten-free", etc. (stored as JSON)
+  @IsBoolean()
+  refresh?: boolean;
 }
 
-export class RecipeResponse {
+export interface RecipeIngredient {
+  name: string;
+  amount: string;
+  /** True when something in the pantry covers it (or it's a staple like salt). */
+  have: boolean;
+  /** True when the matching pantry item should be used soon. */
+  useSoon: boolean;
+}
+
+export interface RecipeResponse {
   id: string;
-  recipeName: string;
-  description?: string;
+  name: string;
+  description: string;
+  imageUrl: string | null;
   prepTime: number;
-  cookTime?: number;
-  servings?: number;
+  cookTime: number;
+  servings: number;
   difficulty: string;
-  cuisine?: string;
-  ingredientsUsed: any[]; // JSON array from Prisma
-  missingIngredients: any[]; // JSON array from Prisma
-  missedIngredientsCount: number;
-  tags: any[]; // JSON array from Prisma
-  instructions: string;
-  vegetarian: boolean;
-  vegan: boolean;
-  glutenFree: boolean;
-  confidence: number;
-  fromCache: boolean; // indicates if this came from cache or LLM
+  mealType: string;
+  cuisine: string | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+  tips: string[];
+  missingCount: number;
+  /** Pantry items this recipe uses up that are close to expiring. */
+  usesSoon: string[];
+  isFavorite: boolean;
+  /** Allergy or diet problems found by our checks. Generated lists never include such recipes. */
+  conflicts: string[];
 }
 
-export class RecipesListResponse {
+export interface RecipeListResponse {
   recipes: RecipeResponse[];
-  cacheHit: boolean;
-  llmCalled: boolean;
-  totalRecipes: number;
-  generatedAt: string;
+  fromCache: boolean;
 }
